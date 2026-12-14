@@ -51,6 +51,9 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px s
 .runs div{font-size:14px;padding:4px 0;border-top:1px solid var(--line)}
 .runs div:first-child{border-top:0}
 .hide{display:none!important}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;font-weight:600}
+.tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 details summary{cursor:pointer;color:var(--sub);font-size:14px}
 </style>
 </head>
@@ -68,9 +71,12 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
 <div id="app" class="hide">
   <div class="card">
-    <div class="row">
-      <input type="date" id="dateIn">
+    <div class="tabs"><button id="tabToday">今日</button><button id="tabPreview">明日の下見</button><button id="tabPast">過去の日</button></div>
+    <div id="previewBox" class="hide">
+      <p class="small">今の市のページの内容で、明日の分を試しに作った見本です（本番の記録は変えません）。本番は明日の朝6時に、その時点のページで作り直します。</p>
+      <div class="row"><button id="previewBtn">下見を作り直す（5〜10分）</button></div>
     </div>
+    <div id="pastBox" class="hide"><p class="small">見たい日を選んでください。</p><div id="days"></div></div>
     <div id="status" class="status s-none" style="margin-top:10px">読み込み中…</div>
     <div id="busy" class="pending hide"></div>
   </div>
@@ -116,27 +122,15 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <div class="card">
     <h2>作り直し・実行の状況</h2>
     <div class="row">
-      <button id="rerunBtn">この日の分を最初から作り直す</button>
+      <button id="rerunBtn">今日の分を最初から作り直す</button>
     </div>
     <p class="small">Geminiで選び直します。入れかえだけならこのボタンは不要です。</p>
     <div id="runs" class="runs small"></div>
   </div>
 
   <div class="card">
-    <h2>明日の分の下見</h2>
-    <p class="small">今のページの内容で、明日の分を試しに作ります（本番の記録は変えません）。5〜10分かかります。本番は明日の朝、その時点のページで作り直します。</p>
-    <div class="row"><button id="previewBtn">明日の分を下見で作る</button><button id="previewShow">前に作った下見を見る</button></div>
-  </div>
-
-  <div class="card">
-    <h2>これまでの日</h2>
-    <div id="days" class="small"></div>
-  </div>
-
-  <div class="card">
     <h2>その他</h2>
-    <label class="small"><input type="checkbox" id="testIn"> 試運転の結果を表示する（仕組みを直したときの確認用。ふだんは使いません）</label>
-    <p class="small" style="margin-top:12px"><button id="logout" class="danger">この端末から鍵を消す</button></p>
+    <p class="small"><button id="logout" class="danger">この端末から鍵を消す</button></p>
   </div>
 </div>
 </main>
@@ -178,8 +172,23 @@ $("saveToken").onclick = async () => {
 };
 $("logout").onclick = () => { store.del("tm_token"); token=null; showSetup("鍵を消しました。"); };
 $("reloadBtn").onclick = () => load();
-$("dateIn").onchange = () => { state.date = $("dateIn").value; load(); };
-$("testIn").onchange = () => { state.test = $("testIn").checked; load(); };
+// 見る対象の切りかえ：今日／明日の下見／過去の日
+function setView(v, date){
+  state.view = v;
+  state.test = v === "preview";
+  state.date = v === "today" ? jstToday() : v === "preview" ? nextWeekday() : (date || state.date);
+  $("tabToday").classList.toggle("on", v === "today");
+  $("tabPreview").classList.toggle("on", v === "preview");
+  $("tabPast").classList.toggle("on", v === "past");
+  $("previewBox").classList.toggle("hide", v !== "preview");
+  $("pastBox").classList.toggle("hide", v !== "past");
+  if (v === "past") loadDays();
+  if (v !== "past" || date) load();
+  else { setStatus("s-none", "見たい日を選んでください"); ["imgCard","itemsCard","textsCard","actCard"].forEach(i => $(i).classList.add("hide")); }
+}
+$("tabToday").onclick = () => setView("today");
+$("tabPreview").onclick = () => setView("preview");
+$("tabPast").onclick = () => setView("past");
 
 function outDir(){ return (state.test ? "out/test/" : "out/") + state.date; }
 
@@ -192,13 +201,14 @@ async function load(){
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json")]);
     state.res = res;
     state.posted = !state.test && (posted||[]).some(p => p.date === state.date);
-    if (!res) setStatus("s-none", "この日の分はまだありません");
+    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? "今日の分はまだできていません（平日の朝6時に作ります）" : "この日の分はありません");
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
-    else setStatus("s-ok", "できています（" + res.items.length + "件・予備" + (res.spares||[]).length + "件）。投稿前です");
+    else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? "。投稿済みにはなっていません" : ""));
     if (res && res.ok) { await loadPoolState(); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
   } catch(e){ setStatus("s-fail", "読み込めませんでした：" + e.message); }
-  loadRuns(); loadDays();
+  $("rerunBtn").closest(".row").classList.toggle("hide", state.view !== "today");
+  loadRuns();
 }
 function setStatus(cls, text){ const s=$("status"); s.className="status "+cls; s.textContent=text; }
 
@@ -233,7 +243,7 @@ function renderItems(){
       const ops = el("div", { className: "ops" });
       if (i > 0) { const up = el("button", { textContent: "↑ 上へ" }); up.onclick = () => doOp("up:" + (i+1)); ops.append(up); }
       if (i < all.length - 1) { const dn = el("button", { textContent: "↓ 下へ" }); dn.onclick = () => doOp("down:" + (i+1)); ops.append(dn); }
-      if (i >= nMain && !state.test) {
+      if (i >= nMain && state.view !== "past") {
         const act = (label, action, cls) => { const b = el("button", { textContent: label, className: cls || "" }); b.onclick = () => poolAct(it.url, action, b); ops.append(b); };
         if (pp.st === "excluded") act("除外を戻す", "restore");
         else { pp.pin ? act("次に入れるをやめる", "unpin") : act("📌 次に入れる", "pin"); act("除外", "exclude", "danger"); }
@@ -374,19 +384,18 @@ async function loadDays(){
   try {
     const r = await gh("/contents/out?ref=main&t=" + Date.now());
     if (!r.ok) return;
-    const days = (await r.json()).filter(x => x.type === "dir" && /^\d{4}-\d{2}-\d{2}$/.test(x.name)).map(x => x.name).sort().reverse().slice(0, 20);
+    const today = jstToday();
+    const days = (await r.json()).filter(x => x.type === "dir" && /^\d{4}-\d{2}-\d{2}$/.test(x.name) && x.name < today).map(x => x.name).sort().reverse().slice(0, 30);
     const box = $("days"); box.textContent = "";
-    days.forEach(d => { const b = el("button", { className: "chip" + (d === state.date && !state.test ? " on" : ""), textContent: d.slice(5).replace("-", "/") }); b.onclick = () => { state.date = d; state.test = false; $("testIn").checked = false; $("dateIn").value = d; load(); scrollTo(0,0); }; box.append(b); });
+    if (!days.length) box.append(el("p", { className: "small", textContent: "過去の日はまだありません" }));
+    days.forEach(d => { const b = el("button", { className: "chip" + (d === state.date && state.view === "past" ? " on" : ""), textContent: d.slice(5).replace("-", "/") }); b.onclick = () => setView("past", d); box.append(b); });
   } catch(e){}
 }
 
 // 明日（平日）を求める。金曜なら月曜
 function nextWeekday(){ const d = new Date(Date.now() + 9*3600e3); do { d.setUTCDate(d.getUTCDate() + 1); } while ([0,6].includes(d.getUTCDay())); return d.toISOString().slice(0,10); }
-function showPreview(){ state.date = nextWeekday(); state.test = true; $("dateIn").value = state.date; $("testIn").checked = true; scrollTo(0,0); }
-$("previewShow").onclick = () => { showPreview(); load(); };
 $("previewBtn").onclick = async () => {
-  if (!confirmTwice($("previewBtn"), "もう一度押すと下見を作ります")) return;
-  showPreview();
+  if (!confirmTwice($("previewBtn"), "もう一度押すと下見を作り直します")) return;
   await dispatch("daily.yml", { date: state.date, test: "true", force: "true" }, "明日の分の下見を作っています（5〜10分）…");
 };
 
@@ -414,9 +423,8 @@ async function poolAct(url, action, btn){
 function start(){
   $("setup").classList.add("hide"); $("app").classList.remove("hide");
   const q = new URLSearchParams(location.search);
-  state.date = q.get("date") || jstToday(); state.test = q.get("test") === "1";
-  $("dateIn").value = state.date; $("testIn").checked = state.test;
-  load();
+  const v = q.get("view") || (q.get("test") === "1" ? "preview" : q.get("date") && q.get("date") < jstToday() ? "past" : "today");
+  setView(v, q.get("date"));
 }
 token ? start() : showSetup();
 </script>
