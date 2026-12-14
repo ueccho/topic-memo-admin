@@ -121,6 +121,17 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   </div>
 
   <div class="card">
+    <h2>明日の分の下見</h2>
+    <p class="small">今のページの内容で、明日の分を試しに作ります（本番の記録は変えません）。5〜10分かかります。本番は明日の朝、その時点のページで作り直します。</p>
+    <div class="row"><button id="previewBtn">明日の分を下見で作る</button><button id="previewShow">前に作った下見を見る</button></div>
+  </div>
+
+  <div class="card">
+    <h2>候補の一覧</h2>
+    <details id="poolBox"><summary>台帳にある候補を見る（新しい順）</summary><div id="poolSum" class="small" style="margin:8px 0"></div><div id="poolList"></div><button id="poolMore" class="hide">もっと見る</button></details>
+  </div>
+
+  <div class="card">
     <h2>これまでの日</h2>
     <div id="days" class="small"></div>
   </div>
@@ -378,6 +389,48 @@ async function loadDays(){
     days.forEach(d => { const b = el("button", { className: "chip" + (d === state.date && !state.test ? " on" : ""), textContent: d.slice(5).replace("-", "/") }); b.onclick = () => { state.date = d; state.test = false; $("testIn").checked = false; $("dateIn").value = d; load(); scrollTo(0,0); }; box.append(b); });
   } catch(e){}
 }
+
+// 明日（平日）を求める。金曜なら月曜
+function nextWeekday(){ const d = new Date(Date.now() + 9*3600e3); do { d.setUTCDate(d.getUTCDate() + 1); } while ([0,6].includes(d.getUTCDay())); return d.toISOString().slice(0,10); }
+function showPreview(){ state.date = nextWeekday(); state.test = true; $("dateIn").value = state.date; $("testIn").checked = true; scrollTo(0,0); }
+$("previewShow").onclick = () => { showPreview(); load(); };
+$("previewBtn").onclick = async () => {
+  if (!confirmTwice($("previewBtn"), "もう一度押すと下見を作ります")) return;
+  showPreview();
+  await dispatch("daily.yml", { date: state.date, test: "true", force: "true" }, "明日の分の下見を作っています（5〜10分）…");
+};
+
+// 候補の一覧
+let poolRows = [], poolShown = 0;
+$("poolBox").addEventListener("toggle", async () => {
+  if (!$("poolBox").open || poolRows.length) return;
+  $("poolSum").textContent = "読み込み中…";
+  try {
+    const pool = await json("data/pool.json") || {};
+    const today = jstToday(), since = new Date(Date.now() + 9*3600e3 - 30*864e5).toISOString().slice(0,10);
+    const all = Object.entries(pool);
+    const count = k => all.filter(([, p]) => p.st === k).length;
+    const latest = all.reduce((m, [, p]) => p.last > m ? p.last : m, "");
+    poolRows = all.filter(([, p]) => (p.st === "cand" || p.st === "reserved") && !p.nav && p.first >= since && p.last === latest)
+                  .sort((a, b) => (b[1].first > a[1].first ? 1 : b[1].first < a[1].first ? -1 : 0));
+    $("poolSum").textContent = "候補 " + poolRows.length + "件（" + latest.slice(5).replace("-", "/") + " の巡回時点）／投稿済み " + count("posted") + "件・終了 " + count("ended") + "件・照合で保留 " + count("ng") + "件・受付開始待ち " + count("reserved") + "件";
+    $("poolList").textContent = ""; poolShown = 0; morePool();
+  } catch(e){ $("poolSum").textContent = "読み込めませんでした：" + e.message; }
+});
+function morePool(){
+  const box = $("poolList");
+  for (const [url, p] of poolRows.slice(poolShown, poolShown + 40)) {
+    const d = el("div", { className: "item" });
+    const head = el("b", { textContent: p.t });
+    const meta = el("p", { textContent: p.first.slice(5).replace("-", "/") + " 初出 ／ " + p.src + (p.st === "reserved" ? " ／ 受付開始待ち（" + (p.rdate || "") + "）" : "") + (p.issued ? " ／ " + p.issued.slice(5).replace("-", "/") + " に選ばれた" : "") });
+    d.append(head, meta);
+    const u = safeUrl(url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
+    box.append(d);
+  }
+  poolShown += 40;
+  $("poolMore").classList.toggle("hide", poolShown >= poolRows.length);
+}
+$("poolMore").onclick = morePool;
 
 function start(){
   $("setup").classList.add("hide"); $("app").classList.remove("hide");
