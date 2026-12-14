@@ -15,6 +15,8 @@ header h1{font-size:17px;margin:0;flex:1}
 main{max-width:720px;margin:0 auto;padding:12px 14px 80px}
 @media (min-width:900px){main{max-width:1240px}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.two>.card{margin:12px 0}.two #imgCard{position:sticky;top:64px}}
 .moved{background:rgba(63,126,178,.10);border-radius:8px}
+.cut{border-top:2px solid var(--blue);margin:10px 0 2px;padding-top:6px;color:var(--blue);font-size:13px;font-weight:600}
+.spare b{color:var(--sub)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
 .card h2{font-size:15px;margin:0 0 8px;color:var(--sub);font-weight:600}
 button,select,input{font:inherit}
@@ -82,14 +84,13 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   </div>
 
   <div id="itemsCard" class="card hide">
-    <h2>今日の話題（入れかえ・外す・並べかえ）</h2>
+    <h2>話題（上から5件を掲載。6番目からは予備）</h2>
     <div id="items"></div>
     <div id="opsBox" class="pending hide"></div>
     <div class="row" style="margin-top:8px">
       <button class="primary" id="applyOps" disabled>この内容で作り直す</button>
       <button id="clearOps" class="hide">元に戻す</button>
     </div>
-    <h2 style="margin-top:16px">予備の話題</h2><div id="spares"></div>
   </div>
 
   </div>
@@ -214,56 +215,39 @@ async function showImage(){
   $("imgCard").classList.remove("hide");
 }
 
-function resetWork(){ state.work = { items: state.res.items.map(x => x), spares: (state.res.spares || []).map(x => x) }; state.ops = []; }
+function resetWork(){ state.work = (state.res.items || []).concat(state.res.spares || []); state.ops = []; }
 function renderItems(){
   if (!state.work) resetWork();
   const box = $("items"); box.textContent = "";
-  const { items, spares } = state.work;
-  const orig = state.res.items;
+  const all = state.work, N = 5, orig = (state.res.items || []).concat(state.res.spares || []);
+  const nMain = Math.min(N, all.length);
   const locked = state.posted;
-  items.forEach((it, i) => {
-    const d = el("div", { className: "item" + (orig[i] !== it ? " moved" : "") });
+  all.forEach((it, i) => {
+    if (i === nMain) box.append(el("div", { className: "cut", textContent: "ここから下は予備（掲載されません）" }));
+    const d = el("div", { className: "item" + (i >= nMain ? " spare" : "") + (orig[i] !== it ? " moved" : "") });
     const h = el("b"); h.append(el("span", { className: "num", textContent: (i+1) + "." }), it.headline || "");
     d.append(h, el("p", { textContent: it.body || "" }));
     const u = safeUrl(it.url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
     if (!locked) {
       const ops = el("div", { className: "ops" });
-      if (i > 0) { const up = el("button", { textContent: "↑ 上へ" }); up.onclick = () => doOp("up:" + (i+1), (i+1) + "番目を上へ"); ops.append(up); }
-      if (i < items.length - 1) { const dn = el("button", { textContent: "↓ 下へ" }); dn.onclick = () => doOp("down:" + (i+1), (i+1) + "番目を下へ"); ops.append(dn); }
-      if (spares.length) {
-        const sel = el("select");
-        sel.append(el("option", { value: "", textContent: "予備と入れかえ…" }));
-        spares.forEach((s, j) => sel.append(el("option", { value: String(j+1), textContent: "予備" + (j+1) + "：" + s.headline })));
-        sel.onchange = () => { if (sel.value) doOp("swap:" + (i+1) + ":" + sel.value, (i+1) + "番目を予備" + sel.value + "と入れかえ"); };
-        ops.append(sel);
-      }
-      if (items.length > 1) { const rm = el("button", { className: "danger", textContent: "外す" }); rm.onclick = () => doOp("remove:" + (i+1), (i+1) + "番目を外す"); ops.append(rm); }
+      if (i > 0) { const up = el("button", { textContent: "↑ 上へ" }); up.onclick = () => doOp("up:" + (i+1)); ops.append(up); }
+      if (i < all.length - 1) { const dn = el("button", { textContent: "↓ 下へ" }); dn.onclick = () => doOp("down:" + (i+1)); ops.append(dn); }
       d.append(ops);
     }
     box.append(d);
   });
-  const sp = $("spares"); sp.textContent = "";
-  if (!spares.length) sp.append(el("p", { className: "small", textContent: "この日は予備がありません（照合を通ったのが5件ちょうどでした）" }));
-  spares.forEach((s, j) => {
-    const d = el("div", { className: "item" });
-    const h = el("b"); h.append(el("span", { className: "num", textContent: "予" + (j+1) }), s.headline || "");
-    d.append(h, el("p", { textContent: s.body || "" }));
-    const u = safeUrl(s.url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
-    sp.append(d);
-  });
+  if (all.length <= nMain) box.append(el("p", { className: "small", textContent: "この日は予備がありません（照合を通ったのが" + all.length + "件でした）" }));
   $("applyOps").classList.toggle("hide", locked);
   $("itemsCard").classList.remove("hide");
   renderOps();
 }
-// 入れかえ処理（swap.py と同じ動き）。押したらその場で並びを変え、作り直すときに同じ順で送る
-function doOp(op, label){
-  const { items, spares } = state.work;
-  const [kind, a, b] = op.split(":"); const i = Number(a) - 1;
-  if (kind === "swap") { const j = Number(b) - 1; [items[i], spares[j]] = [spares[j], items[i]]; }
-  else if (kind === "remove") spares.push(items.splice(i, 1)[0]);
-  else if (kind === "up" && i > 0) [items[i-1], items[i]] = [items[i], items[i-1]];
-  else if (kind === "down" && i < items.length - 1) [items[i], items[i+1]] = [items[i+1], items[i]];
-  state.ops.push({ op, label });
+// 並べかえ（swap.py と同じ動き）。押したらその場で並びを変え、作り直すときに同じ順で送る
+function doOp(op){
+  const all = state.work;
+  const [kind, a] = op.split(":"); const i = Number(a) - 1, j = kind === "up" ? i - 1 : i + 1;
+  if (j < 0 || j >= all.length) return;
+  [all[i], all[j]] = [all[j], all[i]];
+  state.ops.push({ op });
   renderItems();
 }
 function renderOps(){
