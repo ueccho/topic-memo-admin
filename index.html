@@ -92,9 +92,10 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <div id="textsCard" class="card hide">
     <h2>投稿する文章</h2>
-    <div class="small">ひとこと（選ぶと本文の「（ひとこと）」に入ります）</div>
+    <div class="small">ひとこと（タップすると下の欄に追加。複数選べます）</div>
     <div id="hito"></div>
-    <input id="hitoIn" placeholder="自分で書く" style="width:100%;margin-top:4px">
+    <textarea id="hitoIn" rows="3" placeholder="案をタップすると順に入ります。自分で書き足し・直しもできます" style="width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);font:inherit"></textarea>
+    <div class="row" style="justify-content:space-between"><span id="xLeft" class="small"></span><button id="hitoClear" style="min-height:32px;padding:2px 10px;font-size:13px">ひとことを消す</button></div>
     <div id="texts"></div>
   </div>
 
@@ -168,7 +169,7 @@ function outDir(){ return (state.test ? "out/test/" : "out/") + state.date; }
 
 async function load(){
   if (!token) return showSetup();
-  state.ops = []; state.hito = ""; $("hitoIn").value = "";
+  state.ops = []; $("hitoIn").value = "";
   setStatus("s-none", "読み込み中…");
   ["imgCard","itemsCard","textsCard","actCard"].forEach(i=>$(i).classList.add("hide"));
   try {
@@ -285,21 +286,35 @@ async function waitRun(wf, since){
 function renderTexts(){
   const { texts: t, hitokoto = [] } = state.res;
   const hb = $("hito"); hb.textContent = "";
-  hitokoto.forEach(h => { const c = el("button", { className: "chip" + (state.hito === h ? " on" : ""), textContent: h }); c.onclick = () => { state.hito = state.hito === h ? "" : h; $("hitoIn").value = ""; renderTexts(); }; hb.append(c); });
+  hitokoto.forEach((h, i) => {
+    const used = $("hitoIn").value.includes(h);
+    const c = el("button", { className: "chip" + (used ? " on" : ""), textContent: (i === 3 ? "長め：" : "") + h });
+    c.onclick = () => { const v = $("hitoIn").value.trim(); if (!v.includes(h)) $("hitoIn").value = v ? v + "\n" + h : h; renderTexts(); };
+    hb.append(c);
+  });
   const blocks = [["X 本文", t.x], ["X 返信（リンク）", t.x_reply], ["Instagram", t.insta], ["Threads 本文", t.threads], ["Threads 返信（リンク）", t.threads_reply], ["Facebook（週1のまとめ用）", t.facebook]];
   const box = $("texts"); box.textContent = "";
   for (const [name, text] of blocks) {
     if (!text) continue;
     const filled = fill(text);
-    const head = el("div", { className: "copyhead" }, el("span", { textContent: name }));
+    const isX = name.startsWith("X ");
+    const n = isX ? xlen(filled) : 0;
+    const label = isX ? name + "（" + n + "/280）" : name;
+    const head = el("div", { className: "copyhead" }, el("span", { textContent: label, style: n > 280 ? "color:var(--red)" : "" }));
     const b = el("button", { textContent: "コピー" }); b.onclick = () => copy(filled);
     head.append(b);
     box.append(head, el("pre", { textContent: filled }));
   }
+  const left = 280 - xlen(fill(t.x));
+  $("xLeft").textContent = left >= 0 ? "Xの本文：あと" + left + "（全角" + Math.floor(left / 2) + "字くらい）" : "Xの本文が" + (-left) + "多い。ひとことを短くしてください";
+  $("xLeft").style.color = left < 0 ? "var(--red)" : "";
   $("textsCard").classList.remove("hide");
 }
-function fill(text){ const h = state.hito || $("hitoIn").value.trim(); return h ? text.replace("（ひとこと）", h) : text.replace("（ひとこと）\n", "").replace("\n（ひとこと）", ""); }
-$("hitoIn").oninput = () => { state.hito = ""; renderTexts(); };
+function fill(text){ const h = $("hitoIn").value.trim(); return h ? text.replace("（ひとこと）", h) : text.replace("（ひとこと）\n", "").replace("\n（ひとこと）", ""); }
+// Xの数え方：URLは23、半角は1、全角は2。上限280
+function xlen(s){ let n = 0; s = s.replace(/https?:\/\/\S+/g, () => { n += 23; return ""; }); for (const ch of s) n += ch.codePointAt(0) < 0x1100 ? 1 : 2; return n; }
+$("hitoIn").oninput = () => renderTexts();
+$("hitoClear").onclick = () => { $("hitoIn").value = ""; renderTexts(); };
 async function copy(text){
   try { await navigator.clipboard.writeText(text); toast("コピーしました"); }
   catch(e){ const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast("コピーしました"); } catch(_) { toast("コピーできませんでした"); } ta.remove(); }
