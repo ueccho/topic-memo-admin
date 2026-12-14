@@ -84,7 +84,8 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   </div>
 
   <div id="itemsCard" class="card hide">
-    <h2>話題（上から5件を掲載。6番目からは予備）</h2>
+    <h2>話題（上から5件を掲載。6〜20位は予備）</h2>
+    <p class="small">予備の「📌次に入れる」は翌朝の分に必ず入れる印、「除外」は今後出さない印です。</p>
     <div id="items"></div>
     <div id="opsBox" class="pending hide"></div>
     <div class="row" style="margin-top:8px">
@@ -125,12 +126,6 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     <h2>明日の分の下見</h2>
     <p class="small">今のページの内容で、明日の分を試しに作ります（本番の記録は変えません）。5〜10分かかります。本番は明日の朝、その時点のページで作り直します。</p>
     <div class="row"><button id="previewBtn">明日の分を下見で作る</button><button id="previewShow">前に作った下見を見る</button></div>
-  </div>
-
-  <div id="runCard" class="card hide">
-    <h2>次点（惜しくも選ばれなかった10件。毎朝入れかわります）</h2>
-    <p class="small">「📌次に入れる」を押すと、翌朝の分に必ず入れます（終了していたり、元のページと合わなかったりすると載りません）。「除外」を押すと今後は出しません。</p>
-    <div id="runList"></div>
   </div>
 
   <div class="card">
@@ -201,8 +196,7 @@ async function load(){
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", "できています（" + res.items.length + "件・予備" + (res.spares||[]).length + "件）。投稿前です");
-    if (res && res.ok) { await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); renderRunners(); }
-    else $("runCard").classList.add("hide");
+    if (res && res.ok) { await loadPoolState(); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
   } catch(e){ setStatus("s-fail", "読み込めませんでした：" + e.message); }
   loadRuns(); loadDays();
 }
@@ -231,11 +225,19 @@ function renderItems(){
     d.append(h, el("p", { textContent: it.body || "" }));
     if (it.overflow) d.append(el("p", { textContent: "⚠ この文章は画像からはみ出しています（3回書き直しても収まらず）", style: "color:var(--red)" }));
     if (it.pin) d.append(el("p", { className: "small", textContent: "📌 次に入れる、で指定した話題" }));
+    const pp = poolData[it.url] || {};
+    if (i >= nMain && pp.pin) d.append(el("p", { className: "small", textContent: "📌 翌朝の分に入れます" }));
+    if (i >= nMain && pp.st === "excluded") d.append(el("p", { className: "small", textContent: "🚫 除外しました（今後は出しません）" }));
     const u = safeUrl(it.url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
     if (!locked) {
       const ops = el("div", { className: "ops" });
       if (i > 0) { const up = el("button", { textContent: "↑ 上へ" }); up.onclick = () => doOp("up:" + (i+1)); ops.append(up); }
       if (i < all.length - 1) { const dn = el("button", { textContent: "↓ 下へ" }); dn.onclick = () => doOp("down:" + (i+1)); ops.append(dn); }
+      if (i >= nMain && !state.test) {
+        const act = (label, action, cls) => { const b = el("button", { textContent: label, className: cls || "" }); b.onclick = () => poolAct(it.url, action, b); ops.append(b); };
+        if (pp.st === "excluded") act("除外を戻す", "restore");
+        else { pp.pin ? act("次に入れるをやめる", "unpin") : act("📌 次に入れる", "pin"); act("除外", "exclude", "danger"); }
+      }
       d.append(ops);
     }
     box.append(d);
@@ -388,31 +390,9 @@ $("previewBtn").onclick = async () => {
   await dispatch("daily.yml", { date: state.date, test: "true", force: "true" }, "明日の分の下見を作っています（5〜10分）…");
 };
 
-// 次点の一覧（その日の結果に入っている10件）。印の状態は台帳から読む
+// 台帳（次に入れる・除外の状態）
 let poolData = {};
-async function renderRunners(){
-  const box = $("runList"); box.textContent = "";
-  const rs = (state.res && state.res.runners) || [];
-  $("runCard").classList.toggle("hide", !state.res || !state.res.ok);
-  if (!rs.length) { box.append(el("p", { className: "small", textContent: "この日は次点の記録がありません" })); return; }
-  try { poolData = await json("data/pool.json") || {}; } catch(e) { poolData = {}; }
-  rs.forEach((r, k) => {
-    const p = poolData[r.url] || {};
-    const d = el("div", { className: "item" + (p.pin ? " moved" : "") });
-    d.append(el("b", { textContent: (p.pin ? "📌 " : p.st === "excluded" ? "🚫 " : "") + r.headline }));
-    d.append(el("p", { textContent: r.reason + "　／ " + r.src }));
-    d.append(el("p", { className: "small", textContent: "元の題名：" + r.title }));
-    if (p.pin) d.append(el("p", { className: "small", textContent: "次の朝の分に入れます" }));
-    else if (p.pin_note) d.append(el("p", { className: "small", textContent: "前回の「次に入れる」：" + p.pin_note }));
-    const u = safeUrl(r.url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
-    const ops = el("div", { className: "ops" });
-    const act = (label, action, cls) => { const b = el("button", { textContent: label, className: cls || "" }); b.onclick = () => poolAct(r.url, action, b); ops.append(b); };
-    if (p.st === "excluded") act("除外を戻す", "restore");
-    else { p.pin ? act("次に入れるをやめる", "unpin") : act("📌 次に入れる", "pin", "primary"); act("除外", "exclude", "danger"); }
-    d.append(ops);
-    box.append(d);
-  });
-}
+async function loadPoolState(){ try { poolData = await json("data/pool.json") || {}; } catch(e) { poolData = {}; } }
 async function poolAct(url, action, btn){
   if (action === "exclude" && !confirmTwice(btn, "もう一度押すと除外")) return;
   const since = new Date(Date.now() - 5000).toISOString();
@@ -425,7 +405,7 @@ async function poolAct(url, action, btn){
       await new Promise(s => setTimeout(s, 6000));
       const rr = await gh("/actions/workflows/pool.yml/runs?per_page=3");
       const run = (await rr.json()).workflow_runs.find(x => x.created_at >= since);
-      if (run && run.status === "completed") { busy(""); toast(run.conclusion === "success" ? "更新しました" : "失敗しました"); return renderRunners(); }
+      if (run && run.status === "completed") { busy(""); toast(run.conclusion === "success" ? "更新しました" : "失敗しました"); await loadPoolState(); return renderItems(); }
     }
     busy(""); toast("時間がかかっています。あとで読み直してください");
   } catch(e){ busy(""); toast("できませんでした：" + e.message); }
