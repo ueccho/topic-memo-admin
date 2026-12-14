@@ -129,6 +129,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <div class="card">
     <h2>候補の一覧</h2>
+    <p class="small">気になる話題に「次に入れる」を押すと、翌朝の分に必ず入れます（終了していたり、元のページと合わなかったりすると載りません。その理由はここに出ます）。「除外」を押すと今後は出しません。</p>
     <details id="poolBox"><summary>台帳にある候補を見る（新しい順）</summary><div id="poolSum" class="small" style="margin:8px 0"></div><div id="poolList"></div><button id="poolMore" class="hide">もっと見る</button></details>
   </div>
 
@@ -227,6 +228,8 @@ function renderItems(){
     const d = el("div", { className: "item" + (i >= nMain ? " spare" : "") + (orig[i] !== it ? " moved" : "") });
     const h = el("b"); h.append(el("span", { className: "num", textContent: (i+1) + "." }), it.headline || "");
     d.append(h, el("p", { textContent: it.body || "" }));
+    if (it.overflow) d.append(el("p", { textContent: "⚠ この文章は画像からはみ出しています（3回書き直しても収まらず）", style: "color:var(--red)" }));
+    if (it.pin) d.append(el("p", { className: "small", textContent: "📌 次に入れる、で指定した話題" }));
     const u = safeUrl(it.url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
     if (!locked) {
       const ops = el("div", { className: "ops" });
@@ -385,34 +388,64 @@ $("previewBtn").onclick = async () => {
 };
 
 // 候補の一覧
-let poolRows = [], poolShown = 0;
-$("poolBox").addEventListener("toggle", async () => {
-  if (!$("poolBox").open || poolRows.length) return;
+let poolRows = [], poolShown = 0, poolData = {};
+const isMenu = u => /\/index\.html?$/.test(u) || (/\/$/.test(u) && !/^https:\/\/www\.atca\.jp\/[^/]+\/.+/.test(u));
+async function loadPool(){
   $("poolSum").textContent = "読み込み中…";
   try {
-    const pool = await json("data/pool.json") || {};
-    const today = jstToday(), since = new Date(Date.now() + 9*3600e3 - 30*864e5).toISOString().slice(0,10);
-    const all = Object.entries(pool);
+    const [pd, cfg] = await Promise.all([json("data/pool.json"), json("config.json")]);
+    poolData = pd || {};
+    const menuTitles = new Set((cfg && cfg.menu_titles) || []);
+    const isMenuRow = (u, p) => isMenu(u) || menuTitles.has((p.t || "").trim()) || /^令和\d+年\d+月$/.test((p.t || "").trim()) || (p.t || "").startsWith("電話番号");
+    const since = new Date(Date.now() + 9*3600e3 - 30*864e5).toISOString().slice(0,10);
+    const all = Object.entries(poolData);
     const count = k => all.filter(([, p]) => p.st === k).length;
     const latest = all.reduce((m, [, p]) => p.last > m ? p.last : m, "");
-    poolRows = all.filter(([, p]) => (p.st === "cand" || p.st === "reserved") && !p.nav && p.first >= since && p.last === latest)
-                  .sort((a, b) => (b[1].first > a[1].first ? 1 : b[1].first < a[1].first ? -1 : 0));
-    $("poolSum").textContent = "候補 " + poolRows.length + "件（" + latest.slice(5).replace("-", "/") + " の巡回時点）／投稿済み " + count("posted") + "件・終了 " + count("ended") + "件・照合で保留 " + count("ng") + "件・受付開始待ち " + count("reserved") + "件";
+    const show = ([u, p]) => !p.nav && !isMenuRow(u, p) && (p.pin || p.st === "excluded" || ((p.st === "cand" || p.st === "reserved") && p.first >= since && p.last === latest));
+    poolRows = all.filter(show).sort((a, b) => (Number(!!b[1].pin) - Number(!!a[1].pin)) || (Number(a[1].st === "excluded") - Number(b[1].st === "excluded")) || (b[1].first > a[1].first ? 1 : b[1].first < a[1].first ? -1 : 0));
+    $("poolSum").textContent = "候補 " + poolRows.filter(([, p]) => p.st !== "excluded").length + "件（" + latest.slice(5).replace("-", "/") + " の巡回時点）／次に入れる " + all.filter(([, p]) => p.pin).length + "件・除外 " + count("excluded") + "件・投稿済み " + count("posted") + "件";
     $("poolList").textContent = ""; poolShown = 0; morePool();
   } catch(e){ $("poolSum").textContent = "読み込めませんでした：" + e.message; }
-});
+}
+$("poolBox").addEventListener("toggle", () => { if ($("poolBox").open && !poolRows.length) loadPool(); });
 function morePool(){
   const box = $("poolList");
   for (const [url, p] of poolRows.slice(poolShown, poolShown + 40)) {
-    const d = el("div", { className: "item" });
-    const head = el("b", { textContent: p.t });
-    const meta = el("p", { textContent: p.first.slice(5).replace("-", "/") + " 初出 ／ " + p.src + (p.st === "reserved" ? " ／ 受付開始待ち（" + (p.rdate || "") + "）" : "") + (p.issued ? " ／ " + p.issued.slice(5).replace("-", "/") + " に選ばれた" : "") });
-    d.append(head, meta);
+    const d = el("div", { className: "item" + (p.pin ? " moved" : "") });
+    d.append(el("b", { textContent: (p.pin ? "📌 " : p.st === "excluded" ? "🚫 " : "") + p.t }));
+    let meta = p.first.slice(5).replace("-", "/") + " 初出 ／ " + p.src;
+    if (p.st === "reserved") meta += " ／ 受付開始待ち（" + (p.rdate || "") + "）";
+    if (p.issued) meta += " ／ " + p.issued.slice(5).replace("-", "/") + " に選ばれた";
+    d.append(el("p", { textContent: meta }));
+    if (p.pin_note) d.append(el("p", { textContent: "前回の「次に入れる」：" + p.pin_note }));
+    else if (p.why && p.st !== "cand") d.append(el("p", { textContent: "載らなかった理由：" + p.why }));
     const u = safeUrl(url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
+    const ops = el("div", { className: "ops" });
+    const act = (label, action, cls) => { const b = el("button", { textContent: label, className: cls || "" }); b.onclick = () => poolAct(url, action, b); ops.append(b); };
+    if (p.st === "excluded") act("除外を戻す", "restore");
+    else { p.pin ? act("次に入れるをやめる", "unpin") : act("📌 次に入れる", "pin", "primary"); act("除外", "exclude", "danger"); }
+    d.append(ops);
     box.append(d);
   }
   poolShown += 40;
   $("poolMore").classList.toggle("hide", poolShown >= poolRows.length);
+}
+async function poolAct(url, action, btn){
+  if (action === "exclude" && !confirmTwice(btn, "もう一度押すと除外")) return;
+  const since = new Date(Date.now() - 5000).toISOString();
+  try {
+    const r = await gh("/actions/workflows/pool.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { url, action } }) });
+    if (r.status !== 204) throw new Error(r.status);
+    btn.disabled = true; btn.textContent = "反映中…";
+    busy("候補を更新しています（30秒〜1分）…");
+    for (let i = 0; i < 40; i++) {
+      await new Promise(s => setTimeout(s, 6000));
+      const rr = await gh("/actions/workflows/pool.yml/runs?per_page=3");
+      const run = (await rr.json()).workflow_runs.find(x => x.created_at >= since);
+      if (run && run.status === "completed") { busy(""); toast(run.conclusion === "success" ? "更新しました" : "失敗しました"); return loadPool(); }
+    }
+    busy(""); toast("時間がかかっています。あとで読み直してください");
+  } catch(e){ busy(""); toast("できませんでした：" + e.message); }
 }
 $("poolMore").onclick = morePool;
 
