@@ -55,6 +55,17 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px s
 .tabs button{flex:1;font-weight:600}
 .tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 details summary{cursor:pointer;color:var(--sub);font-size:14px}
+.ed{border-radius:6px;outline:none;padding:1px 3px;margin:0 -3px}
+.ed:focus{background:rgba(63,126,178,.10);box-shadow:0 0 0 1px var(--blue)}
+.ed:empty:before{content:attr(data-ph);color:var(--sub);font-weight:400}
+.item{position:relative}
+.cnt{position:absolute;right:0;top:2px;font-size:12px;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 8px;pointer-events:none;z-index:2}
+.cnt.bad{color:var(--red)}
+.mark{display:inline-block;font-size:12px;color:var(--amber);border:1px solid var(--amber);border-radius:999px;padding:0 8px;margin-left:6px;font-weight:600;vertical-align:middle}
+.xl{font-size:13px;color:var(--sub);margin:0 0 4px}
+.op{font-size:13px;margin:2px 0 4px;color:var(--sub)}
+.op button{min-height:26px;padding:0 10px;font-size:13px;margin-left:4px;vertical-align:baseline}
+.cm{font-size:14px;margin:2px 0 6px}
 </style>
 </head>
 <body>
@@ -91,7 +102,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <div id="itemsCard" class="card hide">
     <h2>話題（上から5件を掲載。6〜20位は予備）</h2>
-    <p class="small">予備の「📌次に入れる」は翌朝の分に必ず入れる印、「除外」は今後出さない印です。</p>
+    <p class="small">見出し・本文・X用・意見は、押すとその場で直せます。予備の「📌次に入れる」は翌朝の分に必ず入れる印、「除外」は今後出さない印です。</p>
     <div id="items"></div>
     <div id="opsBox" class="pending hide"></div>
     <div class="row" style="margin-top:8px">
@@ -205,7 +216,7 @@ async function load(){
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? "。投稿済みにはなっていません" : ""));
-    if (res && res.ok) { await loadPoolState(); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
+    if (res && res.ok) { await Promise.all([loadPoolState(), loadCfg()]); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
   } catch(e){ setStatus("s-fail", "読み込めませんでした：" + e.message); }
   $("rerunBtn").closest(".row").classList.toggle("hide", state.view !== "today");
   loadRuns();
@@ -221,26 +232,84 @@ async function showImage(){
   $("imgCard").classList.remove("hide");
 }
 
-function resetWork(){ state.work = (state.res.items || []).concat(state.res.spares || []); state.ops = []; }
+// 一覧で直すための作業用の写し（元の結果は state.res のまま残す）
+function resetWork(){
+  const orig = (state.res.items || []).concat(state.res.spares || []);
+  state.orig = {}; orig.forEach(it => state.orig[it.url] = it);
+  state.work = orig.map(it => ({ ...it, comment: it.comment || "" }));
+  state.ops = [];
+}
+// 全角1・半角0.5で数える（画像の幅の目安）
+function wlen(s){ let n = 0; for (const ch of s || "") n += ch.codePointAt(0) < 0x1100 ? 0.5 : 1; return n; }
+const LIMIT = { headline: 18, x_line: 15, body: 54 };
+function countText(k, v){
+  const n = wlen(v);
+  if (k === "headline") return ["見出し " + Math.ceil(n) + "/18字", n > 18];
+  if (k === "x_line") return ["X用 " + Math.ceil(n) + "/15字", n > 15];
+  if (k === "body") return ["本文 " + Math.ceil(n) + "字" + (n > 54 ? "（2行からはみ出しそう）" : "・2行に収まりそう"), n > 54];
+  return ["", false];
+}
+function edits(){
+  const out = {};
+  for (const it of state.work) {
+    const o = state.orig[it.url] || {}, e = {};
+    for (const k of ["headline", "body", "x_line"]) if ((it[k] || "") !== (o[k] || "")) e[k] = it[k];
+    if ((it.comment || "") !== (o.comment || "")) e.comment = it.comment || "";
+    if (Object.keys(e).length) out[it.url] = e;
+  }
+  return out;
+}
+function isEdited(it){ const o = state.orig[it.url] || {}; return it.edited || ["headline","body","x_line"].some(k => (it[k] || "") !== (o[k] || "")); }
+// その場で直せる文字の欄（押すと編集。改行は入れない）
+function editable(tag, it, k, cls, ph, locked, after){
+  const e = el(tag, { className: cls + (locked ? "" : " ed"), textContent: it[k] || "" });
+  if (locked) return [e];
+  e.contentEditable = "plaintext-only"; if (e.contentEditable !== "plaintext-only") e.contentEditable = "true";
+  e.dataset.ph = ph; e.spellcheck = false;
+  const c = el("div", { className: "cnt hide" });
+  const upd = () => { const [t, bad] = countText(k, it[k]); c.textContent = t; c.classList.toggle("bad", bad); };
+  e.onfocus = () => { upd(); c.classList.toggle("hide", !c.textContent); };
+  e.onblur = () => c.classList.add("hide");
+  e.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); e.blur(); } };
+  e.oninput = () => { it[k] = e.textContent.replace(/\s*\n\s*/g, " ").trim(); upd(); if (after) after(); renderOps(); renderTexts(); };
+  return [e, c];
+}
 function renderItems(){
   if (!state.work) resetWork();
   const box = $("items"); box.textContent = "";
-  const all = state.work, N = 5, orig = (state.res.items || []).concat(state.res.spares || []);
+  const all = state.work, N = 5;
+  const origOrder = (state.res.items || []).concat(state.res.spares || []);
   const nMain = Math.min(N, all.length);
   const locked = state.posted;
   all.forEach((it, i) => {
     if (i === nMain) box.append(el("div", { className: "cut", textContent: "ここから下は予備（掲載されません）" }));
-    const d = el("div", { className: "item" + (i >= nMain ? " spare" : "") + (orig[i] !== it ? " moved" : "") });
-    const h = el("b"); h.append(el("span", { className: "num", textContent: (i+1) + "." }), it.headline || "");
-    d.append(h, el("p", { textContent: it.body || "" }));
-    if (it.overflow) d.append(el("p", { textContent: "⚠ この文章は画像からはみ出しています（3回書き直しても収まらず）", style: "color:var(--red)" }));
+    const d = el("div", { className: "item" + (i >= nMain ? " spare" : "") + (origOrder[i] && origOrder[i].url !== it.url ? " moved" : "") });
+    const mk = el("span", { className: "mark", textContent: "✎手直し" });
+    const mark = () => mk.classList.toggle("hide", !isEdited(it)); mark();
+    const [hd, hc] = editable("span", it, "headline", "", "見出し", locked, mark);
+    const h = el("b"); h.append(el("span", { className: "num", textContent: (i+1) + "." }), hd, mk);
+    d.append(h); if (hc) d.append(hc);
+    const [bd, bc] = editable("p", it, "body", "", "本文", locked, mark); d.append(bd); if (bc) d.append(bc);
+    const xl = el("div", { className: "xl" }); const [xd, xc] = editable("span", it, "x_line", "", "X用の短い見出し", locked, mark);
+    xl.append("X用：", xd); d.append(xl); if (xc) d.append(xc);
+    // 意見：案を押すと入る。自分で書き足し・直しもできる
+    const cmw = el("div", { className: "cm" }); const [cd] = editable("span", it, "comment", "", "（意見なし。押すと書けます）", locked);
+    cmw.append("💭", cd); d.append(cmw);
+    if (it.opinion && !locked) {
+      const op = el("div", { className: "op", textContent: "意見案：" + it.opinion });
+      if (!(it.comment || "").includes(it.opinion)) { const b = el("button", { textContent: "入れる" }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; renderItems(); renderTexts(); }; op.append(b); }
+      d.append(op);
+    }
+    if (it.overflow) d.append(el("p", { textContent: "⚠ この文章は画像からはみ出しています", style: "color:var(--red)" }));
     if (it.pin) d.append(el("p", { className: "small", textContent: "📌 次に入れる、で指定した話題" }));
     const pp = poolData[it.url] || {};
     if (i >= nMain && pp.pin) d.append(el("p", { className: "small", textContent: "📌 翌朝の分に入れます" }));
     if (i >= nMain && pp.st === "excluded") d.append(el("p", { className: "small", textContent: "🚫 除外しました（今後は出しません）" }));
-    const u = safeUrl(it.url); if (u) d.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ" }));
+    const u = safeUrl(it.url), link = u ? el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ", style: "align-self:center;margin-right:6px" }) : null;
+    if (locked && link) d.append(link);
     if (!locked) {
       const ops = el("div", { className: "ops" });
+      if (link) ops.append(link);
       if (i > 0) { const up = el("button", { textContent: "↑ 上へ" }); up.onclick = () => doOp("up:" + (i+1)); ops.append(up); }
       if (i < all.length - 1) { const dn = el("button", { textContent: "↓ 下へ" }); dn.onclick = () => doOp("down:" + (i+1)); ops.append(dn); }
       if (i >= nMain && state.view !== "past") {
@@ -266,19 +335,21 @@ function doOp(op){
   state.ops.push({ op });
   renderItems();
 }
+function changed(){ return state.ops.length > 0 || Object.keys(edits()).length > 0; }
 function renderOps(){
-  const b = $("opsBox");
-  b.classList.toggle("hide", !state.ops.length);
-  b.textContent = state.ops.length ? "まだ画像には反映されていません。「この内容で作り直す」で画像と本文を作り直します。" : "";
-  $("applyOps").disabled = !state.ops.length;
-  $("clearOps").classList.toggle("hide", !state.ops.length);
+  const b = $("opsBox"), on = changed();
+  b.classList.toggle("hide", !on);
+  b.textContent = on ? "並べかえ・手直しは、下の投稿文には反映済みです。画像と保存には「この内容で作り直す」を押してください。" : "";
+  $("applyOps").disabled = !on;
+  $("clearOps").classList.toggle("hide", !on);
 }
-$("clearOps").onclick = () => { resetWork(); renderItems(); };
+$("clearOps").onclick = () => { resetWork(); renderItems(); renderTexts(); };
 
 $("applyOps").onclick = async () => {
-  if (!state.ops.length) return;
+  if (!changed()) return;
   const ops = state.ops.map(o => o.op).join(",");
-  await dispatch("swap.yml", { date: state.date, ops, test: String(state.test) }, "入れかえて作り直しています（2〜3分）…");
+  const e = edits();
+  await dispatch("swap.yml", { date: state.date, ops, edits: Object.keys(e).length ? JSON.stringify(e) : "", test: String(state.test) }, "作り直しています（2〜3分）…");
 };
 $("rerunBtn").onclick = async () => {
   if (!confirmTwice($("rerunBtn"), "もう一度押すと最初から作り直します")) return;
@@ -316,8 +387,33 @@ async function waitRun(wf, since){
   busy(""); toast("時間がかかっています。あとで読み直してください");
 }
 
+// 投稿文の組み立て（asahikawa-topic-memo の run.py の texts() と同じ形。変えるときは両方そろえる）
+let CFG = null, ICONS = null;
+async function loadCfg(){ if (!CFG) { [CFG, ICONS] = await Promise.all([json("config.json"), json("assets/icons.json")]); } }
+function jdate(d){ const [y, m, dd] = d.split("-").map(Number); return m + "月" + dd + "日"; }
+function buildTexts(items, hito){
+  const title = "【" + CFG.title + " " + jdate(state.date) + "号】";
+  const em = it => (ICONS[it.icon] || ICONS.info || { emoji: "" }).emoji;
+  const cm = it => (it.comment || "").trim() ? "\n💭" + it.comment.trim() : "";
+  const head = hito ? title + "\n" + hito : title;
+  const linkNote = "🔗リンクは返信欄";
+  const x = [head].concat(items.map(it => em(it) + it.x_line), [linkNote, CFG.hashtag + " " + CFG.name_hashtag]);
+  let xs = x.join("\n"); if (xlen(xs) > 280) xs = x.slice(0, -1).join("\n");
+  const reply = items.map(it => em(it) + it.x_line + "\n" + it.url).join("\n");
+  const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + CFG.threads_tag;
+  const tags = CFG.base_hashtags.slice();
+  if (items.filter(it => it.is_event).length >= 2) tags.push(CFG.event_hashtag);
+  const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n" + it.body + cm(it)).join("\n\n")
+    + "\n\n※詳しくは各主催者のページでご確認ください。\n\n🔗各話題の詳しい情報\n"
+    + items.map(it => em(it) + it.headline + "\n" + it.url).join("\n")
+    + "\n\n" + tags.slice(0, 4).concat([CFG.name_hashtag]).join(" ");
+  return { x: xs, x_reply: reply, threads, threads_reply: reply, insta_fb: ig };
+}
+// Threadsの数え方：500字まで。絵文字はUTF-8のバイト数で数える
+function threadsLen(s){ let n = 0; for (const ch of s) n += /\p{Extended_Pictographic}|\uFE0F/u.test(ch) ? new TextEncoder().encode(ch).length : 1; return n; }
 function renderTexts(){
-  const { texts: t, hitokoto = [] } = state.res;
+  const { hitokoto = [] } = state.res;
+  if (!CFG || !state.work) return;
   const hb = $("hito"); hb.textContent = "";
   hitokoto.forEach((h, i) => {
     const used = $("hitoIn").value.includes(h);
@@ -325,22 +421,21 @@ function renderTexts(){
     c.onclick = () => { const v = $("hitoIn").value.trim(); if (!v.includes(h)) $("hitoIn").value = v ? v + "\n" + h : h; renderTexts(); };
     hb.append(c);
   });
-  const blocks = [["X 本文", t.x], ["X 返信（リンク）", t.x_reply], ["Instagram", t.insta], ["Threads 本文", t.threads], ["Threads 返信（リンク）", t.threads_reply], ["Facebook（週1のまとめ用）", t.facebook]];
+  const t = buildTexts(state.work.slice(0, 5), $("hitoIn").value.trim());
+  const blocks = [["X 本文", t.x, xlen(t.x), 280], ["X 返信（リンク）", t.x_reply, xlen(t.x_reply), 280],
+    ["Threads 本文", t.threads, threadsLen(t.threads), 500], ["Threads 返信（リンク）", t.threads_reply, threadsLen(t.threads_reply), 500],
+    ["Instagram・Facebook（共通）", t.insta_fb, [...t.insta_fb].length, 2200]];
   const box = $("texts"); box.textContent = "";
-  for (const [name, text] of blocks) {
-    if (!text) continue;
-    const filled = fill(text);
-    const isX = name.startsWith("X ");
-    const n = isX ? xlen(filled) : 0;
-    const label = isX ? name + "（" + n + "/280）" : name;
-    const head = el("div", { className: "copyhead" }, el("span", { textContent: label, style: n > 280 ? "color:var(--red)" : "" }));
-    const b = el("button", { textContent: "コピー" }); b.onclick = () => copy(filled);
+  for (const [name, text, n, max] of blocks) {
+    const head = el("div", { className: "copyhead" }, el("span", { textContent: name + "（" + n + "/" + max + "）", style: n > max ? "color:var(--red)" : "" }));
+    const b = el("button", { textContent: "コピー" }); b.onclick = () => copy(text);
     head.append(b);
-    box.append(head, el("pre", { textContent: filled }));
+    box.append(head, el("pre", { textContent: text }));
+    if (n > max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "上限を" + (n - max) + "超えています。ひとことや意見を短くしてください" }));
   }
-  const left = 280 - xlen(fill(t.x));
-  $("xLeft").textContent = left >= 0 ? "Xの本文：あと" + left + "（全角" + Math.floor(left / 2) + "字くらい）" : "Xの本文が" + (-left) + "多い。ひとことを短くしてください";
-  $("xLeft").style.color = left < 0 ? "var(--red)" : "";
+  const left = 280 - xlen(t.x);
+  $("xLeft").textContent = "X：あと" + left + "（全角" + Math.floor(left / 2) + "字くらい）／Threads：あと" + (500 - threadsLen(t.threads)) + "字";
+  $("xLeft").style.color = left < 0 || threadsLen(t.threads) > 500 ? "var(--red)" : "";
   $("textsCard").classList.remove("hide");
 }
 function fill(text){ const h = $("hitoIn").value.trim(); return h ? text.replace("（ひとこと）", h) : text.replace("（ひとこと）\n", "").replace("\n（ひとこと）", ""); }
