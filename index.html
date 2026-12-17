@@ -55,9 +55,6 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px s
 .tabs button{flex:1;font-weight:600}
 .tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 details summary{cursor:pointer;color:var(--sub);font-size:14px}
-.ed{border-radius:6px;outline:none;padding:1px 3px;margin:0 -3px}
-.ed:focus{background:rgba(63,126,178,.10);box-shadow:0 0 0 1px var(--blue)}
-.ed:empty:before{content:attr(data-ph);color:var(--sub);font-weight:400}
 .item{position:relative}
 .cnt{position:absolute;right:0;top:2px;font-size:12px;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 8px;pointer-events:none;z-index:2}
 .cnt.bad{color:var(--red)}
@@ -66,6 +63,29 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .op{font-size:13px;margin:2px 0 4px;color:var(--sub)}
 .op button{min-height:26px;padding:0 10px;font-size:13px;margin-left:4px;vertical-align:baseline}
 .cm{font-size:14px;margin:2px 0 6px}
+
+/* 話題一覧：たたんだ表示・押した1件だけ開く */
+.it{border-bottom:1px solid var(--line);padding:10px 0}
+.it .row{display:flex;align-items:flex-start;gap:8px}
+.it .main{flex:1;min-width:0;cursor:pointer}
+.it .hl{font-weight:700;font-size:16px;line-height:1.4}
+.it .hl .n{color:var(--blue);margin-right:6px}
+.it .bd{font-size:13px;color:var(--sub);line-height:1.5;margin-top:2px}
+.it .cmt{font-size:13px;margin-top:3px}
+.it .tag{font-size:11px;color:var(--amber);margin-left:4px}
+.arw{display:flex;gap:4px;flex:none}
+.arw button{min-height:34px;width:34px;padding:0;font-size:16px;border-radius:8px}
+.it.open{background:rgba(63,126,178,.05);border-radius:10px;padding:10px 8px;margin:4px -8px}
+.it.open .bd{display:none}
+.pnl{margin-top:8px;display:grid;gap:8px}
+.fld label{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:2px}
+.fld label .bad{color:var(--red)}
+.fld textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:none;background:var(--card);color:var(--ink)}
+.fld textarea:focus{outline:2px solid var(--blue);border-color:transparent}
+.opn{font-size:13px;color:var(--sub);background:var(--card);border:1px dashed var(--line);border-radius:8px;padding:6px 8px}
+.opn button{min-height:26px;padding:0 10px;font-size:13px;margin-left:6px}
+.pfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.cutline{font-size:12px;color:var(--sub);text-align:center;margin:14px 0 4px}
 </style>
 </head>
 <body>
@@ -102,7 +122,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <div id="itemsCard" class="card hide">
     <h2>話題（上から5件を掲載。6〜20位は予備）</h2>
-    <p class="small">見出し・本文・X用・意見は、押すとその場で直せます。予備の「📌次に入れる」は翌朝の分に必ず入れる印、「除外」は今後出さない印です。</p>
+    <p class="small">話題を押すと開いて直せます。↑↓で順番を入れかえ、上の5件を掲載します。</p>
     <div id="items"></div>
     <div id="opsBox" class="pending hide"></div>
     <div class="row" style="margin-top:8px">
@@ -260,68 +280,64 @@ function edits(){
   return out;
 }
 function isEdited(it){ const o = state.orig[it.url] || {}; return it.edited || ["headline","body","x_line"].some(k => (it[k] || "") !== (o[k] || "")); }
-// その場で直せる文字の欄（押すと編集。改行は入れない）
-function editable(tag, it, k, cls, ph, locked, after){
-  const e = el(tag, { className: cls + (locked ? "" : " ed"), textContent: it[k] || "" });
-  if (locked) return [e];
-  e.contentEditable = "plaintext-only"; if (e.contentEditable !== "plaintext-only") e.contentEditable = "true";
-  e.dataset.ph = ph; e.spellcheck = false;
-  const c = el("div", { className: "cnt hide" });
-  const upd = () => { const [t, bad] = countText(k, it[k]); c.textContent = t; c.classList.toggle("bad", bad); };
-  e.onfocus = () => { upd(); c.classList.toggle("hide", !c.textContent); };
-  e.onblur = () => c.classList.add("hide");
-  e.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); e.blur(); } };
-  e.oninput = () => { it[k] = e.textContent.replace(/\s*\n\s*/g, " ").trim(); upd(); if (after) after(); renderOps(); renderTexts(); };
-  return [e, c];
+state.open = null;
+function fieldBox(it, k, label, rows, after){
+  const w = el("div", { className: "fld" });
+  const lab = el("label"); const nm = el("span", { textContent: label }); const ct = el("span");
+  lab.append(nm, ct);
+  const ta = el("textarea"); ta.rows = rows; ta.value = it[k] || "";
+  const upd = () => { const [t, bad] = countText(k, it[k]); ct.textContent = t.replace(/^(見出し|本文|X用) /, ""); ct.className = bad ? "bad" : ""; };
+  ta.oninput = () => { it[k] = ta.value.replace(/\s*\n\s*/g, " "); upd(); if (after) after(); renderOps(); renderTexts(); };
+  upd(); w.append(lab, ta); return w;
 }
 function renderItems(){
   if (!state.work) resetWork();
   const box = $("items"); box.textContent = "";
-  const all = state.work, N = 5;
-  const origOrder = (state.res.items || []).concat(state.res.spares || []);
-  const nMain = Math.min(N, all.length);
-  const locked = state.posted;
+  const all = state.work, N = 5, nMain = Math.min(N, all.length), locked = state.posted;
   all.forEach((it, i) => {
-    if (i === nMain) box.append(el("div", { className: "cut", textContent: "ここから下は予備（掲載されません）" }));
-    const d = el("div", { className: "item" + (i >= nMain ? " spare" : "") + (origOrder[i] && origOrder[i].url !== it.url ? " moved" : "") });
-    const mk = el("span", { className: "mark", textContent: "✎手直し" });
-    const mark = () => mk.classList.toggle("hide", !isEdited(it)); mark();
-    const [hd, hc] = editable("span", it, "headline", "", "見出し", locked, mark);
-    const h = el("b"); h.append(el("span", { className: "num", textContent: (i+1) + "." }), hd, mk);
-    d.append(h); if (hc) d.append(hc);
-    const [bd, bc] = editable("p", it, "body", "", "本文", locked, mark); d.append(bd); if (bc) d.append(bc);
-    const xl = el("div", { className: "xl" }); const [xd, xc] = editable("span", it, "x_line", "", "X用の短い見出し", locked, mark);
-    xl.append("X用：", xd); d.append(xl); if (xc) d.append(xc);
-    // 意見：案を押すと入る。自分で書き足し・直しもできる
-    const cmw = el("div", { className: "cm" }); const [cd] = editable("span", it, "comment", "", "（意見なし。押すと書けます）", locked);
-    cmw.append("💭", cd); d.append(cmw);
-    if (it.opinion && !locked) {
-      const op = el("div", { className: "op", textContent: "意見案：" + it.opinion });
-      if (!(it.comment || "").includes(it.opinion)) { const b = el("button", { textContent: "入れる" }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; renderItems(); renderTexts(); }; op.append(b); }
-      d.append(op);
-    }
-    if (it.overflow) d.append(el("p", { textContent: "⚠ この文章は画像からはみ出しています", style: "color:var(--red)" }));
-    if (it.pin) d.append(el("p", { className: "small", textContent: "📌 次に入れる、で指定した話題" }));
-    const pp = poolData[it.url] || {};
-    if (i >= nMain && pp.pin) d.append(el("p", { className: "small", textContent: "📌 翌朝の分に入れます" }));
-    if (i >= nMain && pp.st === "excluded") d.append(el("p", { className: "small", textContent: "🚫 除外しました（今後は出しません）" }));
-    const u = safeUrl(it.url), link = u ? el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ", style: "align-self:center;margin-right:6px" }) : null;
-    if (locked && link) d.append(link);
+    if (i === nMain) box.append(el("div", { className: "cutline", textContent: "── ここから予備（掲載されません）──" }));
+    const sp = i >= nMain, open = state.open === it.url && !locked;
+    const d = el("div", { className: "it" + (sp ? " sp" : "") + (open ? " open" : "") });
+    const row = el("div", { className: "row" });
+    const main = el("div", { className: "main" });
+    const ht = el("span", { textContent: it.headline }), tg = el("span", { className: "tag", textContent: "✎" });
+    const hl = el("div", { className: "hl" }, el("span", { className: "n", textContent: String(i + 1) }), ht, tg);
+    const after = () => { ht.textContent = it.headline; tg.classList.toggle("hide", !isEdited(it)); }; after();
+    main.append(hl);
+    main.append(el("div", { className: "bd", textContent: it.body }));
+    if ((it.comment || "").trim() && !open) main.append(el("div", { className: "cmt", textContent: "💭" + it.comment }));
+    if (!locked) main.onclick = () => { state.open = open ? null : it.url; renderItems(); };
+    row.append(main);
     if (!locked) {
-      const ops = el("div", { className: "ops" });
-      if (link) ops.append(link);
-      if (i > 0) { const up = el("button", { textContent: "↑ 上へ" }); up.onclick = () => doOp("up:" + (i+1)); ops.append(up); }
-      if (i < all.length - 1) { const dn = el("button", { textContent: "↓ 下へ" }); dn.onclick = () => doOp("down:" + (i+1)); ops.append(dn); }
-      if (i >= nMain && state.view !== "past") {
-        const act = (label, action, cls) => { const b = el("button", { textContent: label, className: cls || "" }); b.onclick = () => poolAct(it.url, action, b); ops.append(b); };
+      const arw = el("div", { className: "arw" });
+      const up = el("button", { textContent: "↑", title: "上へ" }); up.disabled = i === 0; up.onclick = () => doOp("up:" + (i + 1));
+      const dn = el("button", { textContent: "↓", title: "下へ" }); dn.disabled = i === all.length - 1; dn.onclick = () => doOp("down:" + (i + 1));
+      arw.append(up, dn); row.append(arw);
+    }
+    d.append(row);
+    if (open) {
+      const p = el("div", { className: "pnl" });
+      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "本文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1, after), fieldBox(it, "comment", "💭 意見（投稿文に入ります）", 2));
+      if (it.opinion && !(it.comment || "").includes(it.opinion)) {
+        const o = el("div", { className: "opn", textContent: "意見案：" + it.opinion });
+        const b = el("button", { textContent: "入れる" }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; renderItems(); renderTexts(); renderOps(); };
+        o.append(b); p.append(o);
+      }
+      const f = el("div", { className: "pfoot" });
+      const u = safeUrl(it.url); if (u) f.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ ↗" }));
+      const pp = poolData[it.url] || {};
+      if (sp && state.view !== "past") {
+        const act = (label, action, cls) => { const b = el("button", { textContent: label, className: cls || "" }); b.onclick = () => poolAct(it.url, action, b); f.append(b); };
         if (pp.st === "excluded") act("除外を戻す", "restore");
         else { pp.pin ? act("次に入れるをやめる", "unpin") : act("📌 次に入れる", "pin"); act("除外", "exclude", "danger"); }
       }
-      d.append(ops);
+      p.append(f);
+      if (it.overflow) p.append(el("p", { className: "small", style: "color:var(--red);margin:0", textContent: "⚠ 画像からはみ出しています" }));
+      d.append(p);
     }
     box.append(d);
   });
-  if (all.length <= nMain) box.append(el("p", { className: "small", textContent: "この日は予備がありません（照合を通ったのが" + all.length + "件でした）" }));
+  if (all.length <= nMain) box.append(el("p", { className: "small", textContent: "この日は予備がありません" }));
   $("applyOps").classList.toggle("hide", locked);
   $("itemsCard").classList.remove("hide");
   renderOps();
