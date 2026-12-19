@@ -86,10 +86,19 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .opn button{min-height:26px;padding:0 10px;font-size:13px;margin-left:6px}
 .pfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
 .cutline{font-size:12px;color:var(--sub);text-align:center;margin:14px 0 4px}
+
+.tagrow{display:flex;align-items:center;gap:6px;margin:4px 0}
+.tagrow span{flex:1}
+.tagrow button{min-height:30px;width:34px;padding:0;font-size:14px}
+.tagadd{display:flex;gap:6px;margin:4px 0 2px}
+.tagadd input,.tagev{flex:1;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.tagsec{border-top:1px solid var(--line);padding:10px 0 4px}
+.tagsec h3{margin:0 0 4px;font-size:15px}
+.tagwarn{color:var(--amber);font-size:13px}
 </style>
 </head>
 <body>
-<header><h1>旭川市のトピックメモ 管理</h1><button id="reloadBtn" title="読み直す">↻</button></header>
+<header><h1>旭川市のトピックメモ 管理</h1><button id="setBtn" title="設定">⚙ 設定</button><button id="reloadBtn" title="読み直す">↻</button></header>
 <main>
 
 <section id="setup" class="card hide">
@@ -98,6 +107,18 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <input id="tokenIn" type="password" placeholder="github_pat_..." style="width:100%" autocomplete="off">
   <div class="row" style="margin-top:10px"><button class="primary" id="saveToken">保存して始める</button></div>
   <p id="setupMsg" class="small"></p>
+</section>
+
+<section id="settings" class="card hide">
+  <h2>設定：ハッシュタグ</h2>
+  <p class="small">保存すると、次に作る分から使われます。#植木だいすけ は、X と Instagram・Facebook の最後に必ず付きます。</p>
+  <div id="tagBoxes"></div>
+  <label class="small" style="display:flex;align-items:center;gap:6px;margin:10px 0"><input type="checkbox" id="tagNl" style="width:auto;margin:0">ハッシュタグを1行に1つずつ並べる</label>
+  <div class="row">
+    <button class="primary" id="setSave">保存</button>
+    <button id="setSaveApply">保存して今日の分にも反映</button>
+    <button id="setBack">戻る</button>
+  </div>
 </section>
 
 <div id="app" class="hide">
@@ -419,7 +440,12 @@ async function waitRun(wf, since){
 
 // 投稿文の組み立て（asahikawa-topic-memo の run.py の texts() と同じ形。変えるときは両方そろえる）
 let CFG = null, ICONS = null;
-async function loadCfg(){ if (!CFG) { [CFG, ICONS] = await Promise.all([json("config.json"), json("assets/icons.json")]); } }
+let SET = null;
+async function loadCfg(){ if (!CFG) { [CFG, ICONS, SET] = await Promise.all([json("config.json"), json("assets/icons.json"), json("data/settings.json")]); } }
+function setOrDefault(){
+  return SET || { tags: { x: [CFG.hashtag], threads: [CFG.threads_tag], ig: CFG.base_hashtags, ig_event: CFG.event_hashtag }, name_tag: CFG.name_hashtag, tags_newline: true };
+}
+function tagLine(tags, st){ return tags.filter(Boolean).join(st.tags_newline === false ? " " : "\n"); }
 function jdate(d){ const [y, m, dd] = d.split("-").map(Number); return m + "月" + dd + "日"; }
 function buildTexts(items, hito){
   const title = "【" + CFG.title + " " + jdate(state.date) + "号】";
@@ -427,16 +453,17 @@ function buildTexts(items, hito){
   const cm = it => (it.comment || "").trim() ? "\n💭" + it.comment.trim() : "";
   const head = hito ? title + "\n" + hito : title;
   const linkNote = "🔗リンクは返信欄";
-  const x = [head].concat(items.map(it => em(it) + it.x_line), [linkNote, CFG.hashtag + " " + CFG.name_hashtag]);
+  const st = setOrDefault();
+  const x = [head].concat(items.map(it => em(it) + it.x_line), [linkNote, tagLine((st.tags.x || []).concat([st.name_tag]), st)]);
   let xs = x.join("\n"); if (xlen(xs) > 280) xs = x.slice(0, -1).join("\n");
   const reply = items.map(it => em(it) + it.x_line + "\n" + it.url).join("\n");
-  const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + CFG.threads_tag;
-  const tags = CFG.base_hashtags.slice();
-  if (items.filter(it => it.is_event).length >= 2) tags.push(CFG.event_hashtag);
+  const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + tagLine(st.tags.threads || [], st);
+  const tags = (st.tags.ig || []).slice();
+  if (st.tags.ig_event && items.filter(it => it.is_event).length >= 2) tags.push(st.tags.ig_event);
   const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n" + it.body + cm(it)).join("\n\n")
     + "\n\n※詳しくは各主催者のページでご確認ください。\n\n🔗各話題の詳しい情報\n"
     + items.map(it => em(it) + it.headline + "\n" + it.url).join("\n")
-    + "\n\n" + tags.slice(0, 4).concat([CFG.name_hashtag]).join(" ");
+    + "\n\n" + tagLine(tags.concat([st.name_tag]), st);
   return { x: xs, x_reply: reply, threads, threads_reply: reply, insta_fb: ig };
 }
 // Threadsの数え方：500字まで。絵文字はUTF-8のバイト数で数える
@@ -477,6 +504,68 @@ async function copy(text){
   try { await navigator.clipboard.writeText(text); toast("コピーしました"); }
   catch(e){ const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast("コピーしました"); } catch(_) { toast("コピーできませんでした"); } ta.remove(); }
 }
+
+// 設定（ハッシュタグ）
+const TAGSECS = [["x", "X", "Xのおすすめは2つまで（#植木だいすけ を含めて）", 2],
+                 ["threads", "Threads", "Threadsでタグとして働くのは1つだけです", 1],
+                 ["ig", "Instagram・Facebook", "Instagramは5つまで（#植木だいすけ と、イベントの日のタグを含めて）", 5]];
+let draft = null;
+async function openSettings(){
+  await loadCfg();
+  draft = JSON.parse(JSON.stringify(setOrDefault()));
+  $("app").classList.add("hide"); $("settings").classList.remove("hide");
+  renderSettings();
+}
+function normTag(v){ v = (v || "").replace(/[\s　#＃]/g, ""); return v ? "#" + v : ""; }
+function renderSettings(){
+  const box = $("tagBoxes"); box.textContent = "";
+  for (const [k, name, note, max] of TAGSECS) {
+    const list = draft.tags[k] = draft.tags[k] || [];
+    const sec = el("div", { className: "tagsec" }, el("h3", { textContent: name }));
+    list.forEach((t, i) => {
+      const r = el("div", { className: "tagrow" }, el("span", { textContent: t }));
+      const up = el("button", { textContent: "↑" }); up.disabled = i === 0; up.onclick = () => { [list[i-1], list[i]] = [list[i], list[i-1]]; renderSettings(); };
+      const dn = el("button", { textContent: "↓" }); dn.disabled = i === list.length - 1; dn.onclick = () => { [list[i+1], list[i]] = [list[i], list[i+1]]; renderSettings(); };
+      const rm = el("button", { textContent: "×", className: "danger" }); rm.onclick = () => { list.splice(i, 1); renderSettings(); };
+      r.append(up, dn, rm); sec.append(r);
+    });
+    if (k !== "threads") sec.append(el("div", { className: "tagrow" }, el("span", { textContent: draft.name_tag + "（固定・最後）", style: "color:var(--sub)" })));
+    const inp = el("input", { placeholder: "#を付けずに入力してもOK" });
+    const add = el("button", { textContent: "追加" });
+    add.onclick = () => { const t = normTag(inp.value); if (t && !list.includes(t) && t !== draft.name_tag) { list.push(t); renderSettings(); } else inp.value = ""; };
+    sec.append(el("div", { className: "tagadd" }, inp, add));
+    if (k === "ig") {
+      const ev = el("input", { className: "tagev", value: draft.tags.ig_event || "", placeholder: "なし" });
+      ev.oninput = () => { draft.tags.ig_event = normTag(ev.value); warn(); };
+      sec.append(el("div", { className: "small", textContent: "イベントが2件以上ある日だけ足すタグ" }), ev);
+    }
+    const w = el("div", { className: "tagwarn" }); sec.append(w);
+    const warn = () => {
+      const n = list.length + (k === "threads" ? 0 : 1) + (k === "ig" && draft.tags.ig_event ? 1 : 0);
+      w.textContent = n > max ? "⚠ " + note + "（今は" + n + "つ）" : "";
+    };
+    warn(); box.append(sec);
+  }
+  $("tagNl").checked = draft.tags_newline !== false;
+}
+$("tagNl").onchange = () => { draft.tags_newline = $("tagNl").checked; };
+function closeSettings(){ $("settings").classList.add("hide"); $("app").classList.remove("hide"); }
+$("setBtn").onclick = () => token && openSettings();
+$("setBack").onclick = closeSettings;
+async function saveSettings(apply){
+  const body = { tags: draft.tags, tags_newline: draft.tags_newline !== false };
+  closeSettings();
+  await dispatch("settings.yml", { settings: JSON.stringify(body) }, "設定を保存しています…");
+  SET = null; CFG = null; await loadCfg();
+  if (apply) {
+    const today = jstToday();
+    const res = await json("out/" + today + "/result.json");
+    if (!res || !res.ok) return toast("今日の分がないので、次に作る分から使われます");
+    await dispatch("swap.yml", { date: today, ops: "", edits: "", test: "false" }, "今日の分の投稿文を作り直しています（1〜2分）…");
+  } else { renderTexts(); }
+}
+$("setSave").onclick = () => saveSettings(false);
+$("setSaveApply").onclick = () => saveSettings(true);
 
 $("copyBtn").onclick = async () => {
   const btn = $("copyBtn"), to = $("copyTo").value, from = state.date;
