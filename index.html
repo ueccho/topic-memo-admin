@@ -102,7 +102,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
 <div id="app" class="hide">
   <div class="card">
-    <div class="tabs"><button id="tabToday">今日</button><button id="tabPreview">明日の下見</button><button id="tabPast">過去の日</button></div>
+    <div class="tabs"><button id="tabToday">今日</button><button id="tabPreview">明日の下見</button><button id="tabPast">日付を選ぶ</button></div>
     <div id="previewBox" class="hide">
       <p class="small">今の市のページの内容で、明日の分を試しに作った見本です（本番の記録は変えません）。本番は明日の朝6時に、その時点のページで作り直します。</p>
       <div class="row"><button id="previewBtn">下見を作り直す（5〜10分）</button></div>
@@ -243,7 +243,7 @@ async function load(){
     if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? "今日の分はまだできていません（平日の朝6時に作ります）" : "この日の分はありません");
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
-    else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? "。投稿済みにはなっていません" : ""));
+    else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? (state.date > jstToday() ? "。この日に投稿する予定の分です" : "。投稿済みにはなっていません") : ""));
     if (res && res.ok) { await Promise.all([loadPoolState(), loadCfg()]); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
     // 別の日付で使う（過去の日だけ）／写したときの注意
     $("copyCard").classList.toggle("hide", !(res && res.ok && state.view === "past"));
@@ -525,10 +525,12 @@ async function loadDays(){
     const r = await gh("/contents/out?ref=main&t=" + Date.now());
     if (!r.ok) return;
     const today = jstToday();
-    const days = (await r.json()).filter(x => x.type === "dir" && /^\d{4}-\d{2}-\d{2}$/.test(x.name) && x.name < today).map(x => x.name).sort().reverse().slice(0, 30);
+    const all = (await r.json()).filter(x => x.type === "dir" && /^\d{4}-\d{2}-\d{2}$/.test(x.name) && x.name !== today).map(x => x.name);
+    // 先の日（写して作ってある分）を先に、そのあと過去の日を新しい順に
+    const days = all.filter(d => d > today).sort().concat(all.filter(d => d < today).sort().reverse().slice(0, 30));
     const box = $("days"); box.textContent = "";
-    if (!days.length) box.append(el("p", { className: "small", textContent: "過去の日はまだありません" }));
-    days.forEach(d => { const b = el("button", { className: "chip" + (d === state.date && state.view === "past" ? " on" : ""), textContent: d.slice(5).replace("-", "/") }); b.onclick = () => setView("past", d); box.append(b); });
+    if (!days.length) box.append(el("p", { className: "small", textContent: "ほかの日の分はまだありません" }));
+    days.forEach(d => { const b = el("button", { className: "chip" + (d === state.date && state.view === "past" ? " on" : ""), textContent: d.slice(5).replace("-", "/") + (d > today ? "（予定）" : "") }); b.onclick = () => setView("past", d); box.append(b); });
   } catch(e){}
 }
 
@@ -563,7 +565,7 @@ async function poolAct(url, action, btn){
 function start(){
   $("setup").classList.add("hide"); $("app").classList.remove("hide");
   const q = new URLSearchParams(location.search);
-  const v = q.get("view") || (q.get("test") === "1" ? "preview" : q.get("date") && q.get("date") < jstToday() ? "past" : "today");
+  const v = q.get("view") || (q.get("test") === "1" ? "preview" : q.get("date") && q.get("date") !== jstToday() ? "past" : "today");
   setView(v, q.get("date"));
 }
 token ? start() : showSetup();
