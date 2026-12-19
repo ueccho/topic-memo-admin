@@ -112,12 +112,11 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
 <section id="settings" class="card hide">
   <h2>設定：ハッシュタグ</h2>
-  <p class="small">保存すると、次に作る分から使われます。タグは押せばその場で直せます。</p>
+  <p class="small">保存すると、すぐ投稿文に反映されます。タグは押せばその場で直せます。</p>
   <div id="tagBoxes"></div>
   <label class="small" style="display:flex;align-items:center;gap:6px;margin:10px 0"><input type="checkbox" id="tagNl" style="width:auto;margin:0">ハッシュタグを1行に1つずつ並べる</label>
   <div class="row">
     <button class="primary" id="setSave">保存</button>
-    <button id="setSaveApply">保存して今日の分にも反映</button>
     <button id="setBack">戻る</button>
   </div>
 </section>
@@ -548,20 +547,22 @@ $("tagNl").onchange = () => { draft.tags_newline = $("tagNl").checked; };
 function closeSettings(){ $("settings").classList.add("hide"); $("app").classList.remove("hide"); }
 $("setBtn").onclick = () => token && openSettings();
 $("setBack").onclick = closeSettings;
-async function saveSettings(apply){
-  const body = { tags: { x: draft.tags.x, threads: draft.tags.threads, ig: draft.tags.ig }, tags_newline: draft.tags_newline !== false };
-  closeSettings();
-  await dispatch("settings.yml", { settings: JSON.stringify(body) }, "設定を保存しています…");
-  SET = null; CFG = null; await loadCfg();
-  if (apply) {
-    const today = jstToday();
-    const res = await json("out/" + today + "/result.json");
-    if (!res || !res.ok) return toast("今日の分がないので、次に作る分から使われます");
-    await dispatch("swap.yml", { date: today, ops: "", edits: "", test: "false" }, "今日の分の投稿文を作り直しています（1〜2分）…");
-  } else { renderTexts(); }
+async function saveSettings(){
+  const body = { tags: { x: draft.tags.x.slice(), threads: draft.tags.threads.slice(), ig: draft.tags.ig.slice() }, tags_newline: draft.tags_newline !== false };
+  // 画面はその場で差し替える。保存は裏で進める（待たせない）
+  SET = body; closeSettings(); renderTexts(); toast("差し替えました");
+  try {
+    const since = new Date(Date.now() - 5000).toISOString();
+    const r = await gh("/actions/workflows/settings.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { settings: JSON.stringify(body) } }) });
+    if (r.status !== 204) throw new Error(r.status);
+    for (let i = 0; i < 30; i++) {
+      await new Promise(s => setTimeout(s, 6000));
+      const run = (await (await gh("/actions/workflows/settings.yml/runs?per_page=3")).json()).workflow_runs.find(x => x.created_at >= since);
+      if (run && run.status === "completed") return toast(run.conclusion === "success" ? "保存しました" : "保存に失敗しました。もう一度保存してください");
+    }
+  } catch(e){ toast("保存できませんでした：" + e.message); }
 }
-$("setSave").onclick = () => saveSettings(false);
-$("setSaveApply").onclick = () => saveSettings(true);
+$("setSave").onclick = () => saveSettings();
 
 $("copyBtn").onclick = async () => {
   const btn = $("copyBtn"), to = $("copyTo").value, from = state.date;
