@@ -143,7 +143,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <div id="itemsCard" class="card hide">
     <h2>話題（上から5件を掲載。6〜20位は予備）</h2>
-    <div id="copyWarn" class="pending hide"></div>
+    <div id="copyWarn" class="pending hide" style="white-space:pre-line"></div>
     <p class="small">話題を押すと開いて直せます。↑↓で順番を入れかえ、上の5件を掲載します。</p>
     <div id="items"></div>
     <div id="opsBox" class="pending hide"></div>
@@ -271,7 +271,9 @@ async function load(){
     if (!$("copyTo").value || $("copyTo").dataset.from !== state.date) { $("copyTo").value = jstToday(); $("copyTo").dataset.from = state.date; }
     const cw = (res && res.copy_warnings) || [], wb = $("copyWarn");
     wb.textContent = cw.length ? res.copied_from + " の分を写しました。日付がずれて気をつけたい話題：" + cw.map(w => w.n + "番目「" + w.headline + "」（" + w.why + "）").join("、") : "";
-    wb.classList.toggle("hide", !cw.length || state.posted);
+    const pw = (res && res.ok && !state.posted && res.photo_warn) || "";
+    if (pw) wb.textContent = (wb.textContent ? wb.textContent + "\n" : "") + "📷 " + pw;
+    wb.classList.toggle("hide", !(cw.length || pw) || state.posted);
   } catch(e){ setStatus("s-fail", "読み込めませんでした：" + e.message); }
   $("rerunBtn").closest(".row").classList.toggle("hide", state.view !== "today");
   loadRuns();
