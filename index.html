@@ -89,7 +89,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
 .tagrow{display:flex;align-items:center;gap:6px;margin:4px 0}
 .tagrow span{flex:1}
-.tagrow button{min-height:30px;width:34px;padding:0;font-size:14px}
+.tagrow button{min-height:34px;width:34px;flex:none;padding:0;font-size:14px}
 .tagadd{display:flex;gap:6px;margin:4px 0 2px}
 .tagadd input,.tagev{flex:1;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 .tagsec{border-top:1px solid var(--line);padding:10px 0 4px}
@@ -523,7 +523,10 @@ function renderSettings(){
     const list = draft.tags[k] = draft.tags[k] || [];
     const sec = el("div", { className: "tagsec" }, el("h3", { textContent: name }));
     list.forEach((t, i) => {
-      const r = el("div", { className: "tagrow" }, el("span", { textContent: t }));
+      const ed = el("input", { value: t, className: "tagev" });  // 押すとその場で直せる
+      ed.onchange = () => { const v = normTag(ed.value); if (!v) list.splice(i, 1); else if (v !== draft.name_tag && !list.some((x, j) => x === v && j !== i)) list[i] = v; renderSettings(); };
+      ed.onkeydown = e => { if (e.key === "Enter") ed.blur(); };
+      const r = el("div", { className: "tagrow" }, ed);
       const up = el("button", { textContent: "↑" }); up.disabled = i === 0; up.onclick = () => { [list[i-1], list[i]] = [list[i], list[i-1]]; renderSettings(); };
       const dn = el("button", { textContent: "↓" }); dn.disabled = i === list.length - 1; dn.onclick = () => { [list[i+1], list[i]] = [list[i], list[i+1]]; renderSettings(); };
       const rm = el("button", { textContent: "×", className: "danger" }); rm.onclick = () => { list.splice(i, 1); renderSettings(); };
