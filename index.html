@@ -112,7 +112,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
 <section id="settings" class="card hide">
   <h2>設定：ハッシュタグ</h2>
-  <p class="small">保存すると、次に作る分から使われます。#植木だいすけ は、X と Instagram・Facebook の最後に必ず付きます。</p>
+  <p class="small">保存すると、次に作る分から使われます。タグは押せばその場で直せます。</p>
   <div id="tagBoxes"></div>
   <label class="small" style="display:flex;align-items:center;gap:6px;margin:10px 0"><input type="checkbox" id="tagNl" style="width:auto;margin:0">ハッシュタグを1行に1つずつ並べる</label>
   <div class="row">
@@ -444,7 +444,7 @@ let CFG = null, ICONS = null;
 let SET = null;
 async function loadCfg(){ if (!CFG) { [CFG, ICONS, SET] = await Promise.all([json("config.json"), json("assets/icons.json"), json("data/settings.json")]); } }
 function setOrDefault(){
-  return SET || { tags: { x: [CFG.hashtag], threads: [CFG.threads_tag], ig: CFG.base_hashtags, ig_event: CFG.event_hashtag }, name_tag: CFG.name_hashtag, tags_newline: true };
+  return SET || { tags: { x: ["#旭川市のトピックメモ", "#植木だいすけ"], threads: ["#旭川"], ig: ["#旭川市のトピックメモ", "#旭川", "#旭川市", "#植木だいすけ"] }, tags_newline: true };
 }
 function tagLine(tags, st){ return tags.filter(Boolean).join(st.tags_newline === false ? " " : "\n"); }
 function jdate(d){ const [y, m, dd] = d.split("-").map(Number); return m + "月" + dd + "日"; }
@@ -455,16 +455,14 @@ function buildTexts(items, hito){
   const head = hito ? title + "\n" + hito : title;
   const linkNote = "🔗リンクは返信欄";
   const st = setOrDefault();
-  const x = [head].concat(items.map(it => em(it) + it.x_line), [linkNote, tagLine((st.tags.x || []).concat([st.name_tag]), st)]);
+  const x = [head].concat(items.map(it => em(it) + it.x_line), [linkNote, tagLine(st.tags.x || [], st)]);
   let xs = x.join("\n"); if (xlen(xs) > 280) xs = x.slice(0, -1).join("\n");
   const reply = items.map(it => em(it) + it.x_line + "\n" + it.url).join("\n");
   const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + tagLine(st.tags.threads || [], st);
-  const tags = (st.tags.ig || []).slice();
-  if (st.tags.ig_event && items.filter(it => it.is_event).length >= 2) tags.push(st.tags.ig_event);
   const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n" + it.body + cm(it)).join("\n\n")
     + "\n\n※詳しくは各主催者のページでご確認ください。\n\n🔗各話題の詳しい情報\n"
     + items.map(it => em(it) + it.headline + "\n" + it.url).join("\n")
-    + "\n\n" + tagLine(tags.concat([st.name_tag]), st);
+    + "\n\n" + tagLine(st.tags.ig || [], st);
   return { x: xs, x_reply: reply, threads, threads_reply: reply, insta_fb: ig };
 }
 // Threadsの数え方：500字まで。絵文字はUTF-8のバイト数で数える
@@ -507,9 +505,9 @@ async function copy(text){
 }
 
 // 設定（ハッシュタグ）
-const TAGSECS = [["x", "X", "Xのおすすめは2つまで（#植木だいすけ を含めて）", 2],
+const TAGSECS = [["x", "X", "Xのおすすめは2つまで", 2],
                  ["threads", "Threads", "Threadsでタグとして働くのは1つだけです", 1],
-                 ["ig", "Instagram・Facebook", "Instagramは5つまで（#植木だいすけ と、イベントの日のタグを含めて）", 5]];
+                 ["ig", "Instagram・Facebook", "Instagramは5つまでです", 5]];
 let draft = null;
 async function openSettings(){
   await loadCfg();
@@ -525,7 +523,7 @@ function renderSettings(){
     const sec = el("div", { className: "tagsec" }, el("h3", { textContent: name }));
     list.forEach((t, i) => {
       const ed = el("input", { value: t, className: "tagev" });  // 押すとその場で直せる
-      ed.onchange = () => { const v = normTag(ed.value); if (!v) list.splice(i, 1); else if (v !== draft.name_tag && !list.some((x, j) => x === v && j !== i)) list[i] = v; renderSettings(); };
+      ed.onchange = () => { const v = normTag(ed.value); if (!v) list.splice(i, 1); else if (!list.some((x, j) => x === v && j !== i)) list[i] = v; renderSettings(); };
       ed.onkeydown = e => { if (e.key === "Enter") ed.blur(); };
       const r = el("div", { className: "tagrow" }, ed);
       const up = el("button", { textContent: "↑" }); up.disabled = i === 0; up.onclick = () => { [list[i-1], list[i]] = [list[i], list[i-1]]; renderSettings(); };
@@ -533,19 +531,13 @@ function renderSettings(){
       const rm = el("button", { textContent: "×", className: "danger" }); rm.onclick = () => { list.splice(i, 1); renderSettings(); };
       r.append(up, dn, rm); sec.append(r);
     });
-    if (k !== "threads") sec.append(el("div", { className: "tagrow" }, el("span", { textContent: draft.name_tag + "（固定・最後）", style: "color:var(--sub)" })));
     const inp = el("input", { placeholder: "#を付けずに入力してもOK" });
     const add = el("button", { textContent: "追加" });
-    add.onclick = () => { const t = normTag(inp.value); if (t && !list.includes(t) && t !== draft.name_tag) { list.push(t); renderSettings(); } else inp.value = ""; };
+    add.onclick = () => { const t = normTag(inp.value); if (t && !list.includes(t)) { list.push(t); renderSettings(); } else inp.value = ""; };
     sec.append(el("div", { className: "tagadd" }, inp, add));
-    if (k === "ig") {
-      const ev = el("input", { className: "tagev", value: draft.tags.ig_event || "", placeholder: "なし" });
-      ev.oninput = () => { draft.tags.ig_event = normTag(ev.value); warn(); };
-      sec.append(el("div", { className: "small", textContent: "イベントが2件以上ある日だけ足すタグ" }), ev);
-    }
     const w = el("div", { className: "tagwarn" }); sec.append(w);
     const warn = () => {
-      const n = list.length + (k === "threads" ? 0 : 1) + (k === "ig" && draft.tags.ig_event ? 1 : 0);
+      const n = list.length;
       w.textContent = n > max ? "⚠ " + note + "（今は" + n + "つ）" : "";
     };
     warn(); box.append(sec);
@@ -557,7 +549,7 @@ function closeSettings(){ $("settings").classList.add("hide"); $("app").classLis
 $("setBtn").onclick = () => token && openSettings();
 $("setBack").onclick = closeSettings;
 async function saveSettings(apply){
-  const body = { tags: draft.tags, tags_newline: draft.tags_newline !== false };
+  const body = { tags: { x: draft.tags.x, threads: draft.tags.threads, ig: draft.tags.ig }, tags_newline: draft.tags_newline !== false };
   closeSettings();
   await dispatch("settings.yml", { settings: JSON.stringify(body) }, "設定を保存しています…");
   SET = null; CFG = null; await loadCfg();
