@@ -122,6 +122,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <div id="itemsCard" class="card hide">
     <h2>話題（上から5件を掲載。6〜20位は予備）</h2>
+    <div id="copyWarn" class="pending hide"></div>
     <p class="small">話題を押すと開いて直せます。↑↓で順番を入れかえ、上の5件を掲載します。</p>
     <div id="items"></div>
     <div id="opsBox" class="pending hide"></div>
@@ -148,6 +149,13 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
       <button class="primary" id="postedBtn">投稿した（5件を投稿済みにする）</button>
     </div>
     <p class="small">押すと確認用Issueが閉じられ、この日の話題は次から選ばれなくなります。</p>
+  </div>
+
+  <div id="copyCard" class="card hide">
+    <h2>この内容を別の日付で使う</h2>
+    <div class="row"><input type="date" id="copyTo" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)">
+      <button id="copyBtn">この日付の分として写す</button></div>
+    <p class="small">中身はそのまま、画像の日付だけ変えて作り直します（1〜2分）。元の日の確認用Issueは見送りとして閉じます。</p>
   </div>
 
   <div class="card">
@@ -215,7 +223,7 @@ function setView(v, date){
   $("pastBox").classList.toggle("hide", v !== "past");
   if (v === "past") loadDays();
   if (v !== "past" || date) load();
-  else { setStatus("s-none", "見たい日を選んでください"); ["imgCard","itemsCard","textsCard","actCard"].forEach(i => $(i).classList.add("hide")); }
+  else { setStatus("s-none", "見たい日を選んでください"); ["imgCard","itemsCard","textsCard","actCard","copyCard"].forEach(i => $(i).classList.add("hide")); }
 }
 $("tabToday").onclick = () => setView("today");
 $("tabPreview").onclick = () => setView("preview");
@@ -227,7 +235,7 @@ async function load(){
   if (!token) return showSetup();
   state.ops = []; state.work = null; $("hitoIn").value = "";
   setStatus("s-none", "読み込み中…");
-  ["imgCard","itemsCard","textsCard","actCard"].forEach(i=>$(i).classList.add("hide"));
+  ["imgCard","itemsCard","textsCard","actCard","copyCard"].forEach(i=>$(i).classList.add("hide"));
   try {
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json")]);
     state.res = res;
@@ -237,6 +245,12 @@ async function load(){
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? "。投稿済みにはなっていません" : ""));
     if (res && res.ok) { await Promise.all([loadPoolState(), loadCfg()]); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
+    // 別の日付で使う（過去の日だけ）／写したときの注意
+    $("copyCard").classList.toggle("hide", !(res && res.ok && state.view === "past"));
+    if (!$("copyTo").value || $("copyTo").dataset.from !== state.date) { $("copyTo").value = jstToday(); $("copyTo").dataset.from = state.date; }
+    const cw = (res && res.copy_warnings) || [], wb = $("copyWarn");
+    wb.textContent = cw.length ? res.copied_from + " の分を写しました。日付がずれて気をつけたい話題：" + cw.map(w => w.n + "番目「" + w.headline + "」（" + w.why + "）").join("、") : "";
+    wb.classList.toggle("hide", !cw.length || state.posted);
   } catch(e){ setStatus("s-fail", "読み込めませんでした：" + e.message); }
   $("rerunBtn").closest(".row").classList.toggle("hide", state.view !== "today");
   loadRuns();
@@ -464,6 +478,21 @@ async function copy(text){
   catch(e){ const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast("コピーしました"); } catch(_) { toast("コピーできませんでした"); } ta.remove(); }
 }
 
+$("copyBtn").onclick = async () => {
+  const btn = $("copyBtn"), to = $("copyTo").value, from = state.date;
+  if (!to) return toast("写す先の日付を選んでください");
+  if (to === from) return toast("同じ日付には写せません");
+  let force = false;
+  try {
+    const exists = await raw("out/" + to + "/result.json");
+    if (exists) {
+      if (!confirmTwice(btn, to.slice(5).replace("-", "/") + "にはもう分があります。もう一度押すと上書きします")) return;
+      force = true;
+    } else if (!confirmTwice(btn, "もう一度押すと" + to.slice(5).replace("-", "/") + "の分として写します")) return;
+  } catch(e){ return toast("確認できませんでした：" + e.message); }
+  await dispatch("copy.yml", { from, date: to, force: String(force) }, from.slice(5).replace("-", "/") + "の分を" + to.slice(5).replace("-", "/") + "の分として写しています（1〜2分）…");
+  setView(to === jstToday() ? "today" : "past", to);
+};
 $("postedBtn").onclick = async () => {
   const btn = $("postedBtn");
   if (!confirmTwice(btn, "もう一度押すと投稿済みにします")) return;
