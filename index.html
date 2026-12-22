@@ -300,7 +300,7 @@ async function load(){
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json")]);
     state.res = res;
     state.posted = !state.test && (posted||[]).some(p => p.date === state.date);
-    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? "今日の分はまだできていません（平日の朝6時に作ります）" : "この日の分はありません");
+    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? "今日の分はまだできていません（平日の朝4時に作ります）" : "この日の分はありません");
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? (state.date > jstToday() ? "。この日に投稿する予定の分です" : "。投稿済みにはなっていません") : ""));
