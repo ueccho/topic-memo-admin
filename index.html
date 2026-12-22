@@ -96,10 +96,11 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .tagsec{border-top:1px solid var(--line);padding:10px 0 4px}
 .tagsec h3{margin:0 0 4px;font-size:15px}
 .tagwarn{color:var(--amber);font-size:13px}
+.help ol,.help ul{padding-left:1.3em;margin:4px 0 12px} .help li{margin:4px 0;line-height:1.6} .help p{margin:8px 0}
 </style>
 </head>
 <body>
-<header><h1>旭川市のトピックメモ 管理</h1><button id="setBtn" title="設定">⚙ 設定</button><button id="reloadBtn" title="読み直す">↻</button></header>
+<header><h1>旭川市のトピックメモ 管理</h1><button id="helpBtn" title="使い方">？使い方</button><button id="setBtn" title="設定">⚙ 設定</button><button id="reloadBtn" title="読み直す">↻</button></header>
 <main>
 
 <section id="setup" class="card hide">
@@ -108,6 +109,43 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <input id="tokenIn" type="password" placeholder="github_pat_..." style="width:100%" autocomplete="off">
   <div class="row" style="margin-top:10px"><button class="primary" id="saveToken">保存して始める</button></div>
   <p id="setupMsg" class="small"></p>
+</section>
+
+<section id="help" class="card hide">
+  <h2>使い方</h2>
+  <div class="help">
+  <p><b>毎日すること（平日）</b></p>
+  <ol>
+    <li>朝6時過ぎに「○月○日号ができました」のメールが届きます。</li>
+    <li>このページで5件の話題と画像を見ます。気になるところは、話題を押して直すか、予備と入れ替えます。</li>
+    <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります。</li>
+    <li>投稿したら「投稿した」を必ず押します。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
+  </ol>
+  <p>土日は作りません。投稿しそびれた日の分は「この内容を別の日付で使う」で日付を変えて使えます。</p>
+
+  <p><b>写真</b></p>
+  <ul>
+    <li>写真はチャットでClaudeに送ります。縦でも横でも使えます。見せる位置はClaudeが決めます。</li>
+    <li>画像で見えるのは上の細長い部分だけです。横向きのほうが雰囲気が出ます。縦なら主役を大きめに撮ります。</li>
+    <li>「この写真を○日に」と言えば、その日に使います。それまではほかの日に出ません。</li>
+    <li>「投稿した」を押した日の写真は、二度と使いません。残りが5枚を切ると、メールとこのページで知らせます。</li>
+  </ul>
+
+  <p><b>お金</b></p>
+  <ul>
+    <li>かかるのはGemini（Google）の利用料だけです。1回の目安は、メールとこのページの「AI利用の目安」に出ます。</li>
+    <li>Googleのクレジットが毎月1,593円付きます。足りない分が支払いになります。</li>
+    <li>GitHub・このページ・朝の起動（cron-job.org）・メールは無料の範囲です。</li>
+  </ul>
+
+  <p><b>困ったとき</b></p>
+  <ul>
+    <li>「失敗しました」のメールが来たら：平日は6時30分に自動でやり直します。それでもだめなら、Claudeにメールの文面を見せてください。</li>
+    <li>ハッシュタグを変えたいとき：上の「⚙ 設定」から。保存するとすぐ反映されます。</li>
+    <li>このページが開けない・読み込めないとき：右上の ↻ を押します。だめならClaudeに画面を見せてください。</li>
+  </ul>
+  </div>
+  <div class="row"><button id="helpBack">戻る</button></div>
 </section>
 
 <section id="settings" class="card hide">
@@ -552,6 +590,14 @@ function renderSettings(){
 $("tagNl").onchange = () => { draft.tags_newline = $("tagNl").checked; };
 function closeSettings(){ $("settings").classList.add("hide"); $("app").classList.remove("hide"); }
 $("setBtn").onclick = () => token && openSettings();
+let helpFrom = null;
+$("helpBtn").onclick = () => {
+  if (!$("help").classList.contains("hide")) return;
+  helpFrom = ["app", "settings", "setup"].filter(id => $(id) && !$(id).classList.contains("hide"));
+  helpFrom.forEach(id => $(id).classList.add("hide"));
+  $("help").classList.remove("hide"); window.scrollTo(0, 0);
+};
+$("helpBack").onclick = () => { $("help").classList.add("hide"); (helpFrom || ["app"]).forEach(id => $(id) && $(id).classList.remove("hide")); };
 $("setBack").onclick = closeSettings;
 async function saveSettings(){
   const body = { tags: { x: draft.tags.x.slice(), threads: draft.tags.threads.slice(), ig: draft.tags.ig.slice() }, tags_newline: draft.tags_newline !== false };
