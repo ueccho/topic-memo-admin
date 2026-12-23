@@ -516,7 +516,7 @@ function buildTexts(items, hito){
   const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + tagLine(st.tags.threads || [], st);
   const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n　" + it.body + cm(it)).join("\n\n")
     + "\n\n※詳しくは各主催者のページでご確認ください。\n\n🔗各話題の詳しい情報\n"
-    + items.map(it => em(it) + it.headline + "\n" + it.url).join("\n")
+    + items.map(it => em(it) + it.headline + "\n　" + it.url).join("\n")
     + "\n\n" + tagLine(st.tags.ig || [], st);
   return { x: xs, x_reply: reply, threads, threads_reply: reply, insta_fb: ig, x_full: xFull, x_dropped: xDropped };
 }
