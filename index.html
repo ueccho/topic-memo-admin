@@ -98,6 +98,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .tagwarn{color:var(--amber);font-size:13px}
 .help ol,.help ul{padding-left:1.3em;margin:4px 0 12px} .help li{margin:4px 0;line-height:1.6} .help p{margin:8px 0}
 .findrow{border-top:1px solid var(--line);padding:8px 0} .findt{line-height:1.5;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
 </style>
 </head>
 <body>
@@ -523,14 +524,18 @@ function buildTexts(items, hito){
 function threadsLen(s){ let n = 0; for (const ch of s) n += /\p{Extended_Pictographic}|\uFE0F/u.test(ch) ? new TextEncoder().encode(ch).length : 1; return n; }
 function renderTexts(){
   const { hitokoto = [] } = state.res;
+  const nShort = state.res.hitokoto_short != null ? state.res.hitokoto_short : 3;
   if (!CFG || !state.work) return;
   const hb = $("hito"); hb.textContent = "";
-  hitokoto.forEach((h, i) => {
+  const chip = h => {
     const used = $("hitoIn").value.includes(h);
-    const c = el("button", { className: "chip" + (used ? " on" : ""), textContent: (i === 3 ? "長め：" : "") + h });
+    const c = el("button", { className: "chip" + (used ? " on" : ""), textContent: h });
     c.onclick = () => { const v = $("hitoIn").value.trim(); if (!v.includes(h)) $("hitoIn").value = v ? v + "\n" + h : h; renderTexts(); };
-    hb.append(c);
-  });
+    return c;
+  };
+  const sh = hitokoto.slice(0, nShort), lg = hitokoto.slice(nShort);
+  if (sh.length) hb.append(el("div", { className: "small", textContent: "短め（Xにも入る長さ）" }), el("div", { className: "chips" }, ...sh.map(chip)));
+  if (lg.length) hb.append(el("div", { className: "small", textContent: "長め（話題ごと。Xでは文字数を超えることがあります）" }), el("div", { className: "chips" }, ...lg.map(chip)));
   const t = buildTexts(state.work.slice(0, 5), $("hitoIn").value.trim());
   const blocks = [["X 本文", t.x, xlen(t.x), 280], ["X 返信（リンク）", t.x_reply, xlen(t.x_reply), 280],
     ["Threads 本文", t.threads, threadsLen(t.threads), 500], ["Threads 返信（リンク）", t.threads_reply, threadsLen(t.threads_reply), 500],
