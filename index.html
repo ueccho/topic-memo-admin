@@ -338,7 +338,7 @@ async function showImage(){
   const r = await raw(outDir() + "/memo.png");
   if (!r) return;
   const url = URL.createObjectURL(await r.blob());
-  $("memo").src = url; $("imgLink").href = url; $("imgLink").download = state.date + ".png";
+  $("memo").src = url; $("imgLink").href = url; $("imgLink").download = "トピメモ" + state.date + ".png";
   $("rev").textContent = state.res.rev ? "（" + state.res.rev + "版）" : "";
   $("imgCard").classList.remove("hide");
 }
