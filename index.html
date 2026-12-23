@@ -118,7 +118,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <div class="help">
   <p><b>毎日すること（平日）</b></p>
   <ol>
-    <li>朝4時過ぎに「○月○日号ができました」のメールが届きます。</li>
+    <li>朝2時過ぎに「○月○日号ができました」のメールが届きます。</li>
     <li>このページで5件の話題と画像を見ます。気になるところは、話題を押して直すか、予備と入れ替えます。</li>
     <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります。</li>
     <li>投稿したら「投稿した」を必ず押します。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
@@ -142,7 +142,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 
   <p><b>困ったとき</b></p>
   <ul>
-    <li>「失敗しました」のメールが来たら：平日は4時30分に自動でやり直します。それでもだめなら、Claudeにメールの文面を見せてください。</li>
+    <li>「失敗しました」のメールが来たら：平日は2時30分に自動でやり直します。それでもだめなら、Claudeにメールの文面を見せてください。</li>
     <li>載せたい話題が20件に入っていないとき：「候補から探す」で言葉を入れて探し、「予備に足す」を押します。除外した話題を戻すのもここからです。</li>
     <li>ハッシュタグを変えたいとき：上の「⚙ 設定」から。保存するとすぐ反映されます。</li>
     <li>このページが開けない・読み込めないとき：右上の ↻ を押します。だめならClaudeに画面を見せてください。</li>
@@ -166,7 +166,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <div class="card">
     <div class="tabs"><button id="tabToday">今日</button><button id="tabPreview">明日の下見</button><button id="tabPast">日付を選ぶ</button></div>
     <div id="previewBox" class="hide">
-      <p class="small">今の市のページの内容で、明日の分を試しに作った見本です（本番の記録は変えません）。本番は明日の朝4時に、その時点のページで作り直します。</p>
+      <p class="small">今の市のページの内容で、明日の分を試しに作った見本です（本番の記録は変えません）。本番は明日の朝2時に、その時点のページで作り直します。</p>
       <div class="row"><button id="previewBtn">下見を作り直す（5〜10分）</button></div>
     </div>
     <div id="pastBox" class="hide"><p class="small">見たい日を選んでください。</p><div id="days"></div></div>
@@ -313,7 +313,7 @@ async function load(){
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json")]);
     state.res = res;
     state.posted = !state.test && (posted||[]).some(p => p.date === state.date);
-    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? "今日の分はまだできていません（平日の朝4時に作ります）" : "この日の分はありません");
+    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? "今日の分はまだできていません（平日の朝2時に作ります）" : "この日の分はありません");
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? (state.date > jstToday() ? "。この日に投稿する予定の分です" : "。投稿済みにはなっていません") : ""));
