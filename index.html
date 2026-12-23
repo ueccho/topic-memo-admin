@@ -396,7 +396,7 @@ function renderItems(){
     const after = () => { ht.textContent = it.headline; tg.classList.toggle("hide", !isEdited(it)); }; after();
     main.append(hl);
     main.append(el("div", { className: "bd", textContent: it.body }));
-    if ((it.comment || "").trim() && !open) main.append(el("div", { className: "cmt", textContent: "💭" + it.comment }));
+    if ((it.comment || "").trim() && !open) main.append(el("div", { className: "cmt", textContent: "✍️" + it.comment }));
     if (!locked) main.onclick = () => { state.open = open ? null : it.url; renderItems(); };
     row.append(main);
     if (!locked) {
@@ -408,7 +408,7 @@ function renderItems(){
     d.append(row);
     if (open) {
       const p = el("div", { className: "pnl" });
-      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "本文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1, after), fieldBox(it, "comment", "💭 意見（投稿文に入ります）", 2));
+      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "本文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1, after), fieldBox(it, "comment", "✍️ 意見（投稿文に入ります）", 2));
       if (it.opinion && !(it.comment || "").includes(it.opinion)) {
         const o = el("div", { className: "opn", textContent: "意見案：" + it.opinion });
         const b = el("button", { textContent: "入れる" }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; renderItems(); renderTexts(); renderOps(); };
@@ -506,7 +506,7 @@ function jdate(d){ const [y, m, dd] = d.split("-").map(Number); return m + "月"
 function buildTexts(items, hito){
   const title = "【" + CFG.title + " " + jdate(state.date) + "号】";
   const em = it => (ICONS[it.icon] || ICONS.info || { emoji: "" }).emoji;
-  const cm = it => (it.comment || "").trim() ? "\n💭" + it.comment.trim() : "";
+  const cm = it => (it.comment || "").trim() ? "\n✍️" + it.comment.trim() : "";
   const head = hito ? title + "\n" + hito : title;
   const linkNote = "🔗リンクは返信欄";
   const st = setOrDefault();
@@ -514,7 +514,7 @@ function buildTexts(items, hito){
   let xs = x.join("\n"); if (xlen(xs) > 280) xs = x.slice(0, -1).join("\n");
   const reply = items.map(it => em(it) + it.x_line + "\n" + it.url).join("\n");
   const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + tagLine(st.tags.threads || [], st);
-  const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n" + it.body + cm(it)).join("\n\n")
+  const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n　" + it.body + cm(it)).join("\n\n")
     + "\n\n※詳しくは各主催者のページでご確認ください。\n\n🔗各話題の詳しい情報\n"
     + items.map(it => em(it) + it.headline + "\n" + it.url).join("\n")
     + "\n\n" + tagLine(st.tags.ig || [], st);
