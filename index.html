@@ -201,6 +201,9 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     <h2>投稿する文章</h2>
     <div class="small">ひとこと（タップすると下の欄に追加。複数選べます）</div>
     <div id="hito"></div>
+    <div class="small" style="margin-top:6px"><b>X用</b></div>
+    <textarea id="hitoX" rows="2" placeholder="短めの案をタップすると入ります" style="width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);font:inherit"></textarea>
+    <div class="small" style="margin-top:6px"><b>Threads・Instagram・Facebook用</b></div>
     <textarea id="hitoIn" rows="3" placeholder="案をタップすると順に入ります。自分で書き足し・直しもできます" style="width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);font:inherit"></textarea>
     <div class="row" style="justify-content:space-between"><span id="xLeft" class="small"></span><button id="hitoClear" style="min-height:32px;padding:2px 10px;font-size:13px">ひとことを消す</button></div>
     <div id="texts"></div>
@@ -303,7 +306,7 @@ function outDir(){ return (state.test ? "out/test/" : "out/") + state.date; }
 
 async function load(){
   if (!token) return showSetup();
-  state.ops = []; state.work = null; $("hitoIn").value = "";
+  state.ops = []; state.work = null; $("hitoIn").value = ""; $("hitoX").value = "";
   setStatus("s-none", "読み込み中…");
   ["imgCard","itemsCard","textsCard","actCard","copyCard"].forEach(i=>$(i).classList.add("hide"));
   try {
@@ -503,14 +506,15 @@ function setOrDefault(){
 }
 function tagLine(tags, st){ return tags.filter(Boolean).join(st.tags_newline === false ? " " : "\n"); }
 function jdate(d){ const [y, m, dd] = d.split("-").map(Number); return m + "月" + dd + "日"; }
-function buildTexts(items, hito){
+function buildTexts(items, hito, hitoX){
   const title = "【" + CFG.title + " " + jdate(state.date) + "号】";
   const em = it => (ICONS[it.icon] || ICONS.info || { emoji: "" }).emoji;
   const cm = it => (it.comment || "").trim() ? "\n✍️" + it.comment.trim() : "";
   const head = hito ? title + "\n" + hito : title;
   const linkNote = "🔗リンクは返信欄";
   const st = setOrDefault();
-  const x = [head].concat(items.map(it => em(it) + it.x_line), [linkNote, tagLine(st.tags.x || [], st)]);
+  const headX = hitoX ? title + "\n" + hitoX : title;  // Xはひとことの欄が別
+  const x = [headX].concat(items.map(it => em(it) + it.x_line), [linkNote, tagLine(st.tags.x || [], st)]);
   let xs = x.join("\n"); const xFull = xlen(xs), xDropped = xFull > 280; if (xDropped) xs = x.slice(0, -1).join("\n");
   const reply = items.map(it => em(it) + it.x_line + "\n" + it.url).join("\n");
   const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + tagLine(st.tags.threads || [], st);
@@ -527,16 +531,17 @@ function renderTexts(){
   const nShort = state.res.hitokoto_short != null ? state.res.hitokoto_short : 3;
   if (!CFG || !state.work) return;
   const hb = $("hito"); hb.textContent = "";
-  const chip = h => {
-    const used = $("hitoIn").value.includes(h);
+  const add = (id, h) => { const v = $(id).value.trim(); if (!v.includes(h)) $(id).value = v ? v + "\n" + h : h; };
+  const chip = (h, short) => {
+    const used = $("hitoIn").value.includes(h) || (short && $("hitoX").value.includes(h));
     const c = el("button", { className: "chip" + (used ? " on" : ""), textContent: h });
-    c.onclick = () => { const v = $("hitoIn").value.trim(); if (!v.includes(h)) $("hitoIn").value = v ? v + "\n" + h : h; renderTexts(); };
+    c.onclick = () => { add("hitoIn", h); if (short) add("hitoX", h); renderTexts(); };  // 短めは両方、長めはX以外にだけ
     return c;
   };
   const sh = hitokoto.slice(0, nShort), lg = hitokoto.slice(nShort);
-  if (sh.length) hb.append(el("div", { className: "small", textContent: "短め（Xにも入る長さ）" }), el("div", { className: "chips" }, ...sh.map(chip)));
-  if (lg.length) hb.append(el("div", { className: "small", textContent: "長め（話題ごと。Xでは文字数を超えることがあります）" }), el("div", { className: "chips" }, ...lg.map(chip)));
-  const t = buildTexts(state.work.slice(0, 5), $("hitoIn").value.trim());
+  if (sh.length) hb.append(el("div", { className: "small", textContent: "短め（X用とほかの両方に入ります）" }), el("div", { className: "chips" }, ...sh.map(h => chip(h, true))));
+  if (lg.length) hb.append(el("div", { className: "small", textContent: "長め（話題ごと。Threads・Instagram・Facebook用にだけ入ります）" }), el("div", { className: "chips" }, ...lg.map(h => chip(h, false))));
+  const t = buildTexts(state.work.slice(0, 5), $("hitoIn").value.trim(), $("hitoX").value.trim());
   const blocks = [["X 本文", t.x, xlen(t.x), 280], ["X 返信（リンク）", t.x_reply, xlen(t.x_reply), 280],
     ["Threads 本文", t.threads, threadsLen(t.threads), 500], ["Threads 返信（リンク）", t.threads_reply, threadsLen(t.threads_reply), 500],
     ["Instagram・Facebook（共通）", t.insta_fb, [...t.insta_fb].length, 2200]];
@@ -558,7 +563,8 @@ function fill(text){ const h = $("hitoIn").value.trim(); return h ? text.replace
 // Xの数え方：URLは23、半角は1、全角は2。上限280
 function xlen(s){ let n = 0; s = s.replace(/https?:\/\/\S+/g, () => { n += 23; return ""; }); for (const ch of s) n += ch.codePointAt(0) < 0x1100 ? 1 : 2; return n; }
 $("hitoIn").oninput = () => renderTexts();
-$("hitoClear").onclick = () => { $("hitoIn").value = ""; renderTexts(); };
+$("hitoX").oninput = () => renderTexts();
+$("hitoClear").onclick = () => { $("hitoIn").value = ""; $("hitoX").value = ""; renderTexts(); };
 async function copy(text){
   try { await navigator.clipboard.writeText(text); toast("コピーしました"); }
   catch(e){ const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast("コピーしました"); } catch(_) { toast("コピーできませんでした"); } ta.remove(); }
