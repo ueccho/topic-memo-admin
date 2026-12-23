@@ -511,14 +511,14 @@ function buildTexts(items, hito){
   const linkNote = "🔗リンクは返信欄";
   const st = setOrDefault();
   const x = [head].concat(items.map(it => em(it) + it.x_line), [linkNote, tagLine(st.tags.x || [], st)]);
-  let xs = x.join("\n"); if (xlen(xs) > 280) xs = x.slice(0, -1).join("\n");
+  let xs = x.join("\n"); const xFull = xlen(xs), xDropped = xFull > 280; if (xDropped) xs = x.slice(0, -1).join("\n");
   const reply = items.map(it => em(it) + it.x_line + "\n" + it.url).join("\n");
   const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + tagLine(st.tags.threads || [], st);
   const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n　" + it.body + cm(it)).join("\n\n")
     + "\n\n※詳しくは各主催者のページでご確認ください。\n\n🔗各話題の詳しい情報\n"
     + items.map(it => em(it) + it.headline + "\n" + it.url).join("\n")
     + "\n\n" + tagLine(st.tags.ig || [], st);
-  return { x: xs, x_reply: reply, threads, threads_reply: reply, insta_fb: ig };
+  return { x: xs, x_reply: reply, threads, threads_reply: reply, insta_fb: ig, x_full: xFull, x_dropped: xDropped };
 }
 // Threadsの数え方：500字まで。絵文字はUTF-8のバイト数で数える
 function threadsLen(s){ let n = 0; for (const ch of s) n += /\p{Extended_Pictographic}|\uFE0F/u.test(ch) ? new TextEncoder().encode(ch).length : 1; return n; }
@@ -547,9 +547,10 @@ function renderTexts(){
     head.append(b);
     box.append(head, el("pre", { textContent: text }));
     if (n > max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "上限を" + (n - max) + "超えています。ひとことや意見を短くしてください" }));
+    if (name === "X 本文" && t.x_dropped && n <= max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "ハッシュタグ込みだと280を" + (t.x_full - 280) + "超えるので、今はXのハッシュタグを外して作っています。ひとことを短くすると付きます" }));
   }
-  const left = 280 - xlen(t.x);
-  $("xLeft").textContent = "X：あと" + left + "（全角" + Math.floor(left / 2) + "字くらい）／Threads：あと" + (500 - threadsLen(t.threads)) + "字";
+  const left = 280 - t.x_full;  // 残りはいつもハッシュタグ込みで数える
+  $("xLeft").textContent = (left >= 0 ? "X：あと" + left + "（全角" + Math.floor(left / 2) + "字くらい）" : "X：ハッシュタグ込みで" + (-left) + "超え（今はタグを外しています）") + "／Threads：あと" + (500 - threadsLen(t.threads)) + "字";
   $("xLeft").style.color = left < 0 || threadsLen(t.threads) > 500 ? "var(--red)" : "";
   $("textsCard").classList.remove("hide");
 }
