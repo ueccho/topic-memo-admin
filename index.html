@@ -97,6 +97,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .tagsec h3{margin:0 0 4px;font-size:15px}
 .tagwarn{color:var(--amber);font-size:13px}
 .help ol,.help ul{padding-left:1.3em;margin:4px 0 12px} .help li{margin:4px 0;line-height:1.6} .help p{margin:8px 0}
+.findrow{border-top:1px solid var(--line);padding:8px 0} .findt{line-height:1.5;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -203,6 +204,13 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     <div id="texts"></div>
   </div>
 
+  <div id="findCard" class="card hide">
+    <h2>候補から探す</h2>
+    <div class="row"><input id="findQ" placeholder="例：風の子館、除雪、図書館" style="flex:1;min-width:0"></div>
+    <div id="findList"></div>
+    <p class="small">20件に入っていない話題も探せます。「予備に足す」を押すと、いつもと同じやり方で書いて事実確認し、予備のいちばん上に入れます（1〜3分）。</p>
+  </div>
+
   <div id="actCard" class="card hide">
     <h2>投稿したら</h2>
     <div class="row">
@@ -305,6 +313,8 @@ async function load(){
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? (state.date > jstToday() ? "。この日に投稿する予定の分です" : "。投稿済みにはなっていません") : ""));
     if (res && res.ok) { await Promise.all([loadPoolState(), loadCfg()]); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
+    $("findCard").classList.toggle("hide", !(res && res.ok && !state.posted && !state.test && state.view !== "preview"));
+    renderFind();
     // 別の日付で使う（過去の日だけ）／写したときの注意
     $("copyCard").classList.toggle("hide", !(res && res.ok && state.view === "past"));
     if (!$("copyTo").value || $("copyTo").dataset.from !== state.date) { $("copyTo").value = jstToday(); $("copyTo").dataset.from = state.date; }
@@ -589,6 +599,7 @@ function renderSettings(){
 }
 $("tagNl").onchange = () => { draft.tags_newline = $("tagNl").checked; };
 function closeSettings(){ $("settings").classList.add("hide"); $("app").classList.remove("hide"); }
+$("findQ").oninput = renderFind;
 $("setBtn").onclick = () => token && openSettings();
 let helpFrom = null;
 $("helpBtn").onclick = () => {
@@ -681,6 +692,32 @@ $("previewBtn").onclick = async () => {
 
 // 台帳（次に入れる・除外の状態）
 let poolData = {};
+const ST_LABEL = { cand: "候補", excluded: "除外中", ended: "終了", reserved: "予約", ng: "対象外", posted: "投稿済み" };
+function renderFind(){
+  const box = $("findList"); box.innerHTML = "";
+  const words = ($("findQ").value || "").trim().split(/[\s　]+/).filter(Boolean);
+  if (!words.length) return;
+  const inDay = new Set(((state.res && state.res.items) || []).concat((state.res && state.res.spares) || []).map(x => x.url));
+  [...inDay].forEach(u => { const pr = (poolData[u] || {}).press; if (pr) inDay.add(pr); });  // 報道依頼のPDFは、市民向けページが入っていれば「入っています」
+  const hits = Object.entries(poolData).filter(([u, p]) => !p.nav && words.every(w => (p.t || "").includes(w)))
+    .sort((a, b) => (a[1].st === "cand" ? 0 : 1) - (b[1].st === "cand" ? 0 : 1) || (b[1].last || "").localeCompare(a[1].last || "")).slice(0, 15);
+  if (!hits.length) { box.append(el("p", { className: "small", textContent: "見つかりませんでした" })); return; }
+  for (const [u, p] of hits) {
+    const row = el("div", { className: "findrow" });
+    row.append(el("div", { className: "findt", textContent: p.t }));
+    const f = el("div", { className: "row" });
+    f.append(el("span", { className: "small", textContent: (ST_LABEL[p.st] || p.st) + (p.st === "reserved" && p.rdate ? "（" + p.rdate.slice(5).replace("-", "/") + "から）" : "") + (p.why && p.st !== "cand" ? "・" + p.why : "") }));
+    const su = safeUrl(u); if (su) f.append(el("a", { href: su, target: "_blank", rel: "noopener", textContent: "元のページ ↗" }));
+    if (inDay.has(u)) f.append(el("span", { className: "small", textContent: "この日の分に入っています" }));
+    else {
+      if (p.st === "excluded") { const b = el("button", { textContent: "除外を戻す" }); b.onclick = () => poolAct(u, "restore", b); f.append(b); }
+      const b = el("button", { textContent: "予備に足す" });
+      b.onclick = () => { if (!confirmTwice(b, "もう一度押すと書いて足します")) return; dispatch("add.yml", { date: state.date, url: u }, "「" + p.t.slice(0, 20) + "」を書いて予備に足しています（1〜3分）…"); };
+      f.append(b);
+    }
+    row.append(f); box.append(row);
+  }
+}
 async function loadPoolState(){ try { poolData = await json("data/pool.json") || {}; } catch(e) { poolData = {}; } }
 async function poolAct(url, action, btn){
   if (action === "exclude" && !confirmTwice(btn, "もう一度押すと除外")) return;
@@ -694,7 +731,7 @@ async function poolAct(url, action, btn){
       await new Promise(s => setTimeout(s, 6000));
       const rr = await gh("/actions/workflows/pool.yml/runs?per_page=3");
       const run = (await rr.json()).workflow_runs.find(x => x.created_at >= since);
-      if (run && run.status === "completed") { busy(""); toast(run.conclusion === "success" ? "更新しました" : "失敗しました"); await loadPoolState(); return renderItems(); }
+      if (run && run.status === "completed") { busy(""); toast(run.conclusion === "success" ? "更新しました" : "失敗しました"); await loadPoolState(); renderFind(); return renderItems(); }
     }
     busy(""); toast("時間がかかっています。あとで読み直してください");
   } catch(e){ busy(""); toast("できませんでした：" + e.message); }
