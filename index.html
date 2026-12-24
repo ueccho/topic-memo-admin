@@ -53,6 +53,9 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px s
 .hide{display:none!important}
 .tabs{display:flex;gap:6px;margin-bottom:10px}
 .tabs button{flex:1;font-weight:600}
+.acts{display:flex;gap:6px;margin-top:10px}
+.acts button{flex:1;word-break:keep-all;line-height:1.35}
+.acts button.on{border-color:var(--blue);color:var(--blue)}
 .tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .item{position:relative}
@@ -173,7 +176,19 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     </div>
     <div id="pastBox" class="hide"><p class="small">見たい日を選んでください。</p><div id="days"></div></div>
     <div id="status" class="status s-none" style="margin-top:10px">読み込み中…</div>
+    <div class="acts">
+      <button class="primary hide" id="postedBtn">✓ 投稿した</button>
+      <button class="hide" id="findBtn">🔍 候補から&#8203;探す</button>
+      <button class="hide" id="rerunBtn">↻ 最初から&#8203;作り直す</button>
+    </div>
     <div id="busy" class="pending hide"></div>
+  </div>
+
+  <div id="findCard" class="card hide">
+    <h2>候補から探す</h2>
+    <div class="row"><input id="findQ" placeholder="例：風の子館、除雪、図書館" style="flex:1;min-width:0"></div>
+    <div id="findList"></div>
+    <p class="small">20件に入っていない話題も探せます。「予備に足す」を押すと、いつもと同じやり方で書いて事実確認し、予備のいちばん上に入れます（1〜3分）。</p>
   </div>
 
   <div class="two">
@@ -211,21 +226,6 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
     <div id="texts"></div>
   </div>
 
-  <div id="findCard" class="card hide">
-    <h2>候補から探す</h2>
-    <div class="row"><input id="findQ" placeholder="例：風の子館、除雪、図書館" style="flex:1;min-width:0"></div>
-    <div id="findList"></div>
-    <p class="small">20件に入っていない話題も探せます。「予備に足す」を押すと、いつもと同じやり方で書いて事実確認し、予備のいちばん上に入れます（1〜3分）。</p>
-  </div>
-
-  <div id="actCard" class="card hide">
-    <h2>投稿したら</h2>
-    <div class="row">
-      <button class="primary" id="postedBtn">投稿した（5件を投稿済みにする）</button>
-    </div>
-    <p class="small">押すと確認用Issueが閉じられ、この日の話題は次から選ばれなくなります。</p>
-  </div>
-
   <div id="copyCard" class="card hide">
     <h2>この内容を別の日付で使う</h2>
     <div class="row"><input type="date" id="copyTo" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)">
@@ -234,11 +234,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   </div>
 
   <div class="card">
-    <h2>作り直し・実行の状況</h2>
-    <div class="row">
-      <button id="rerunBtn">今日の分を最初から作り直す</button>
-    </div>
-    <p class="small">Geminiで選び直します。入れかえだけならこのボタンは不要です。</p>
+    <h2>実行の状況</h2>
     <div id="runs" class="runs small"></div>
   </div>
 
@@ -286,9 +282,19 @@ $("saveToken").onclick = async () => {
 };
 $("logout").onclick = () => { store.del("tm_token"); token=null; showSetup("鍵を消しました。"); };
 $("reloadBtn").onclick = () => load();
+// 上のボタン3つ：使えるときだけ出す。「候補から探す」は押すと開く
+function showActs(posted, find, rerun){
+  $("postedBtn").classList.toggle("hide", !posted);
+  $("findBtn").classList.toggle("hide", !find);
+  $("rerunBtn").classList.toggle("hide", !rerun);
+  const open = !!(find && state.findOpen);
+  $("findCard").classList.toggle("hide", !open);
+  $("findBtn").classList.toggle("on", open);
+}
+$("findBtn").onclick = () => { state.findOpen = !state.findOpen; showActs(!$("postedBtn").classList.contains("hide"), true, !$("rerunBtn").classList.contains("hide")); if (state.findOpen) $("findQ").focus(); };
 // 見る対象の切りかえ：今日／明日の下見／過去の日
 function setView(v, date){
-  state.view = v;
+  state.view = v; state.findOpen = false;
   state.test = v === "preview";
   state.date = v === "today" ? jstToday() : v === "preview" ? nextWeekday() : (date || state.date);
   $("tabToday").classList.toggle("on", v === "today");
@@ -298,7 +304,7 @@ function setView(v, date){
   $("pastBox").classList.toggle("hide", v !== "past");
   if (v === "past") loadDays();
   if (v !== "past" || date) load();
-  else { setStatus("s-none", "見たい日を選んでください"); ["imgCard","itemsCard","textsCard","actCard","copyCard"].forEach(i => $(i).classList.add("hide")); }
+  else { setStatus("s-none", "見たい日を選んでください"); showActs(false, false, false); ["imgCard","itemsCard","textsCard","copyCard"].forEach(i => $(i).classList.add("hide")); }
 }
 $("tabToday").onclick = () => setView("today");
 $("tabPreview").onclick = () => setView("preview");
@@ -309,8 +315,9 @@ function outDir(){ return (state.test ? "out/test/" : "out/") + state.date; }
 async function load(){
   if (!token) return showSetup();
   state.ops = []; state.work = null; $("hitoIn").value = ""; $("hitoX").value = "";
-  setStatus("s-none", "読み込み中…");
-  ["imgCard","itemsCard","textsCard","actCard","copyCard"].forEach(i=>$(i).classList.add("hide"));
+  setStatus("s-none", "読み込み中…"); showActs(false, false, false);
+  let canPost = false;
+  ["imgCard","itemsCard","textsCard","copyCard"].forEach(i=>$(i).classList.add("hide"));
   try {
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json")]);
     state.res = res;
@@ -319,8 +326,8 @@ async function load(){
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? (state.date > jstToday() ? "。この日に投稿する予定の分です" : "。投稿済みにはなっていません") : ""));
-    if (res && res.ok) { await Promise.all([loadPoolState(), loadCfg()]); await showImage(); renderItems(); renderTexts(); $("actCard").classList.toggle("hide", state.posted || state.test); }
-    $("findCard").classList.toggle("hide", !(res && res.ok && !state.posted && !state.test && state.view !== "preview"));
+    if (res && res.ok) { await Promise.all([loadPoolState(), loadCfg()]); await showImage(); renderItems(); renderTexts(); }
+    canPost = !!(res && res.ok && !state.posted && !state.test);
     renderFind();
     // 別の日付で使う（過去の日だけ）／写したときの注意
     $("copyCard").classList.toggle("hide", !(res && res.ok && state.view === "past"));
@@ -334,7 +341,7 @@ async function load(){
     if (pw) wb.textContent = (wb.textContent ? wb.textContent + "\n" : "") + "📷 " + pw;
     wb.classList.toggle("hide", !(cw.length || pw) || state.posted);
   } catch(e){ setStatus("s-fail", "読み込めませんでした：" + e.message); }
-  $("rerunBtn").closest(".row").classList.toggle("hide", state.view !== "today");
+  showActs(canPost, canPost, state.view === "today");
   loadRuns();
 }
 function setStatus(cls, text){ const s=$("status"); s.className="status "+cls; s.textContent=text; }
@@ -464,7 +471,7 @@ $("applyOps").onclick = async () => {
   await dispatch("swap.yml", { date: state.date, ops, edits: Object.keys(e).length ? JSON.stringify(e) : "", test: String(state.test) }, "作り直しています（2〜3分）…");
 };
 $("rerunBtn").onclick = async () => {
-  if (!confirmTwice($("rerunBtn"), "もう一度押すと最初から作り直します")) return;
+  if (!confirmTwice($("rerunBtn"), "もう一度\u200b押す")) return toast("もう一度押すと、Geminiで選び直して最初から作ります。入れかえだけなら不要です");
   await dispatch("daily.yml", { date: state.date, test: String(state.test), force: "true" }, "最初から作り直しています（5〜10分）…");
 };
 function confirmTwice(btn, msg){
@@ -659,7 +666,7 @@ $("copyBtn").onclick = async () => {
 };
 $("postedBtn").onclick = async () => {
   const btn = $("postedBtn");
-  if (!confirmTwice(btn, "もう一度押すと投稿済みにします")) return;
+  if (!confirmTwice(btn, "もう一度\u200b押す")) return toast("もう一度押すと、この5件を投稿済みにします");
   try {
     const r = await gh("/issues?state=open&labels=" + encodeURIComponent("トピックメモ") + "&per_page=30");
     const mark = "topic-memo-date: " + state.date;
