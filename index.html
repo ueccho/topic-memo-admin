@@ -123,7 +123,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <ol>
     <li>夜中の0時過ぎに「○月○日号ができました」のメールが届きます。</li>
     <li>このページで5件の話題と画像を見ます。気になるところは、話題を押して直すか、予備と入れ替えます。</li>
-    <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります。</li>
+    <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります（Threadsは2つに分けて）。</li>
     <li>投稿したら「投稿した」を必ず押します。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
   </ol>
   <p>夜のうちに明日の分をやりたいときは、「明日の下見」の「明日の分を今つくる」を押します。投稿しそびれた日の分は「この内容を別の日付で使う」で日付を変えて使えます。</p>
@@ -420,7 +420,7 @@ function renderItems(){
     d.append(row);
     if (open) {
       const p = el("div", { className: "pnl" });
-      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "本文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1, after), fieldBox(it, "comment", "✍️ 意見（投稿文に入ります）", 2));
+      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "本文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1, after), fieldBox(it, "comment", "✍️ 意見（自分用のメモ。投稿文には入りません）", 2));
       if (it.opinion && !(it.comment || "").includes(it.opinion)) {
         const o = el("div", { className: "opn", textContent: "意見案：" + it.opinion });
         const b = el("button", { textContent: "入れる" }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; renderItems(); renderTexts(); renderOps(); };
@@ -517,21 +517,18 @@ function tagLine(tags, st){ return tags.filter(Boolean).join(st.tags_newline ===
 function jdate(d){ const [y, m, dd] = d.split("-").map(Number); return m + "月" + dd + "日"; }
 function buildTexts(items, hito, hitoX){
   const title = "【" + CFG.title + " " + jdate(state.date) + "号】";
-  const em = it => (ICONS[it.icon] || ICONS.info || { emoji: "" }).emoji;
-  const cm = it => (it.comment || "").trim() ? "\n✍️" + it.comment.trim() : "";
+  const no = i => "【" + String(i + 1).replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)) + "】";
   const head = hito ? title + "\n" + hito : title;
-  const linkNote = "🔗リンクは返信欄";
-  const st = setOrDefault();
   const headX = hitoX ? title + "\n" + hitoX : title;  // Xはひとことの欄が別
-  const x = [headX].concat(items.map(it => em(it) + it.x_line), [linkNote, tagLine(st.tags.x || [], st)]);
-  let xs = x.join("\n"); const xFull = xlen(xs), xDropped = xFull > 280; if (xDropped) xs = x.slice(0, -1).join("\n");
-  const reply = items.map(it => em(it) + it.x_line + "\n" + it.url).join("\n");
-  const threads = head + "\n\n" + items.map(it => em(it) + it.headline + cm(it)).join("\n") + "\n\n" + linkNote + "\n" + tagLine(st.tags.threads || [], st);
-  const ig = head + "\n\n" + items.map(it => em(it) + it.headline + "\n　" + it.body + cm(it)).join("\n\n")
-    + "\n\n※詳しくは各主催者のページでご確認ください。\n\n🔗各話題の詳しい情報\n"
-    + items.map(it => em(it) + it.headline + "\n　" + it.url).join("\n")
-    + "\n\n" + tagLine(st.tags.ig || [], st);
-  return { x: xs, x_reply: reply, threads, threads_reply: reply, insta_fb: ig, x_full: xFull, x_dropped: xDropped };
+  const linkNote = "🔗リンクは返信欄でね";
+  const st = setOrDefault(), tags = k => tagLine(st.tags[k] || [], st);
+  const xBase = headX + "\n\n" + items.map((it, i) => no(i) + it.x_line).join("\n") + "\n\n" + linkNote;
+  let xs = xBase + "\n" + tags("x"); const xFull = xlen(xs), xDropped = xFull > 280; if (xDropped) xs = xBase;
+  const xReply = items.map((it, i) => no(i) + it.url).join("\n");
+  const threads = head + "\n\n" + items.map((it, i) => no(i) + it.headline).join("\n") + "\n\n" + linkNote + "\n" + tags("threads");
+  const linked = items.map((it, i) => no(i) + it.headline + "\n" + it.url);
+  const ig = head + "\n\n" + linked.join("\n\n") + "\n\n" + tags("ig");
+  return { x: xs, x_reply: xReply, threads, threads_reply: linked.slice(0, 3).join("\n"), threads_reply2: linked.slice(3).join("\n"), insta_fb: ig, x_full: xFull, x_dropped: xDropped };
 }
 // Threadsの数え方：500字まで。絵文字はUTF-8のバイト数で数える
 function threadsLen(s){ let n = 0; for (const ch of s) n += /\p{Extended_Pictographic}|\uFE0F/u.test(ch) ? new TextEncoder().encode(ch).length : 1; return n; }
@@ -552,7 +549,8 @@ function renderTexts(){
   if (lg.length) hb.append(el("div", { className: "small", textContent: "長め（話題ごと。Threads・Instagram・Facebook用にだけ入ります）" }), el("div", { className: "chips" }, ...lg.map(h => chip(h, false))));
   const t = buildTexts(state.work.slice(0, 5), $("hitoIn").value.trim(), $("hitoX").value.trim());
   const blocks = [["X 本文", t.x, xlen(t.x), 280], ["X 返信（リンク）", t.x_reply, xlen(t.x_reply), 280],
-    ["Threads 本文", t.threads, threadsLen(t.threads), 500], ["Threads 返信（リンク）", t.threads_reply, threadsLen(t.threads_reply), 500],
+    ["Threads 本文", t.threads, threadsLen(t.threads), 500], ["Threads 返信1（リンク）", t.threads_reply, threadsLen(t.threads_reply), 500],
+    ...(t.threads_reply2 ? [["Threads 返信2（リンク）", t.threads_reply2, threadsLen(t.threads_reply2), 500]] : []),
     ["Instagram・Facebook（共通）", t.insta_fb, [...t.insta_fb].length, 2200]];
   const box = $("texts"); box.textContent = "";
   for (const [name, text, n, max] of blocks) {
@@ -560,7 +558,7 @@ function renderTexts(){
     const b = el("button", { textContent: "コピー" }); b.onclick = () => copy(text);
     head.append(b);
     box.append(head, el("pre", { textContent: text }));
-    if (n > max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "上限を" + (n - max) + "超えています。ひとことや意見を短くしてください" }));
+    if (n > max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "上限を" + (n - max) + "超えています。ひとことを短くしてください" }));
     if (name === "X 本文" && t.x_dropped && n <= max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "ハッシュタグ込みだと280を" + (t.x_full - 280) + "超えるので、今はXのハッシュタグを外して作っています。ひとことを短くすると付きます" }));
   }
   const left = 280 - t.x_full;  // 残りはいつもハッシュタグ込みで数える
