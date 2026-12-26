@@ -43,6 +43,7 @@ main{max-width:1240px;margin:0 auto;padding:16px 16px 150px}
 .two>*{min-width:0}.a{flex:1 1 320px}.b{flex:1.3 1 380px}
 #memo{width:100%;border-radius:8px;display:block}
 .seen{display:inline-block;border:1px solid var(--edge);border-radius:4px;padding:0 8px;margin:2px 0;font-size:14px;font-weight:600}
+.seen.news{border-color:var(--blue);background:var(--tint);color:var(--blue)}
 .it{border-top:1px solid var(--line);padding:10px 0;border-radius:0;position:relative}
 .it.held{z-index:2;background:var(--tint);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 .top{display:flex;gap:8px;align-items:flex-start}
@@ -114,6 +115,12 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
     <li>かかるのはGemini（Google）の利用料だけです。1回の目安は、メールとこのページのいちばん下に出ます。</li>
     <li>Googleのクレジットが毎月1,593円付きます。足りない分が支払いになります。</li>
     <li>GitHub・このページ・朝の起動（cron-job.org）・メールは無料の範囲です。</li>
+  </ul>
+
+  <p><b>続報</b></p>
+  <ul>
+    <li>投稿済みの話題に、中止・延期・締め切りの変更などがあると、予備のいちばん上に「続報」の印つきで出ます。元のページで確かめて、載せるなら「載せる」を押します。</li>
+    <li>中止・延期は、お休みの日でもメールで知らせます。市のページに載らない変化は拾えません。</li>
   </ul>
 
   <p><b>困ったとき</b></p>
@@ -428,7 +435,8 @@ function renderItems(){
     }
     const nm = el("b"), bd = el("span", { className: "bd" }), after = () => { nm.replaceChildren(el("span", { className: "no", textContent: sp ? "" : noOf(i) }), it.headline); bd.textContent = it.body; }; after();
     const main = el("button", { className: "main", disabled: locked, style: locked ? "opacity:1;cursor:default" : "" }, nm);
-    const seen = state.postedAt[it.url]; if (seen) main.append(el("span", { className: "seen", textContent: jdate(seen) + "に投稿済み" }));
+    const seen = state.postedAt[it.url]; if (it.follow) main.append(el("span", { className: "seen news", textContent: "続報：" + it.follow.what }));
+    else if (seen) main.append(el("span", { className: "seen", textContent: jdate(seen) + "に投稿済み" }));
     if (it.overflow && !sp) main.append(el("span", { className: "seen bad", textContent: "画像からはみ出しています" }));
     main.append(bd); main.setAttribute("aria-expanded", open);
     main.onclick = () => { state.open = open ? null : it.url; renderItems(); };
@@ -437,6 +445,7 @@ function renderItems(){
     d.append(top);
     if (open) {
       const p = el("div", { className: "pnl" });
+      if (it.follow) p.append(el("p", { className: "small", textContent: jdate(it.follow.of_date) + "に「" + it.follow.of + "」として投稿した話題の続きです。ページの言葉：「" + it.follow.quote + "」。AIの見分けなので、載せる前に元のページで確かめてください。" }));
       p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "画像に載る文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1), fieldBox(it, "comment", "自分用のメモ（投稿文には入りません）", 2));
       if (it.opinion && !(it.comment || "").includes(it.opinion)) {
         const b = el("button", { className: "idea", textContent: "意見案：" + it.opinion }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; touched(); renderItems(); }; p.append(b);
