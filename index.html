@@ -5,145 +5,113 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>トピックメモ 管理</title>
+<!-- 見た目の決まり：青いボタン＝次に押すもの／グレー＝押せるが毎回は使わない／線で囲んだ枠＝入力するところ／緑＝済んだ印 -->
 <style>
-:root{--bg:#f6f4ef;--card:#fff;--ink:#1d2b36;--sub:#5d6b76;--line:#e2ddd2;--blue:#3f7eb2;--red:#c0392b;--green:#2e7d4f;--amber:#b7791f}
-@media (prefers-color-scheme:dark){:root{--bg:#15191d;--card:#1f252b;--ink:#e8edf1;--sub:#9aa7b2;--line:#2f373f}}
+:root{color-scheme:light dark;--bg:#f3f4f5;--card:#fff;--ink:#17222b;--sub:#55636f;--line:#d9dee2;--soft:#e6ebef;--edge:#8795a1;--blue:#1f6aa5;--on:#fff;--tint:#e3eef7;--green:#1f7145;--gt:#dff1e6;--red:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#14181c;--card:#1e242a;--ink:#edf1f4;--sub:#a9b5bf;--line:#333c45;--soft:#35404a;--edge:#82909c;--blue:#7dbaf0;--on:#0d1a26;--tint:#1d3346;--green:#86d3a4;--gt:#1b3a29;--red:#ff9b92}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:8px;align-items:center}
-header h1{font-size:17px;margin:0;flex:1}
-main{max-width:720px;margin:0 auto;padding:12px 14px 80px}
-@media (min-width:900px){main{max-width:1240px}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.two>.card{margin:12px 0}.two #imgCard{position:sticky;top:64px}}
-.moved{background:rgba(63,126,178,.10);border-radius:8px}
-.cut{border-top:2px solid var(--blue);margin:10px 0 2px;padding-top:6px;color:var(--blue);font-size:13px;font-weight:600}
-.spare b{color:var(--sub)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
-.card h2{font-size:15px;margin:0 0 8px;color:var(--sub);font-weight:600}
-button,select,input{font:inherit}
-button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;min-height:40px}
-button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
-button.danger{border-color:var(--red);color:var(--red)}
-button:disabled{opacity:.45}
-input,select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);min-height:40px;max-width:100%}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.status{padding:10px 12px;border-radius:10px;font-weight:600}
-.s-ok{background:rgba(63,126,178,.12);color:var(--blue)}
-.s-posted{background:rgba(46,125,79,.14);color:var(--green)}
-.s-fail{background:rgba(192,57,43,.12);color:var(--red)}
-.s-none{background:rgba(183,121,31,.14);color:var(--amber)}
-img.memo{width:100%;border-radius:8px;display:block;border:1px solid var(--line)}
-.item{border-top:1px dashed var(--line);padding:10px 0}
-.item:first-of-type{border-top:0}
-.item b{display:block}
-.item p{margin:2px 0 6px;color:var(--sub);font-size:14px}
-.item a{font-size:13px;color:var(--blue);word-break:break-all}
-.num{display:inline-block;min-width:1.6em;color:var(--blue);font-weight:700}
-.ops{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
-.ops button,.ops select{min-height:34px;padding:4px 10px;font-size:14px}
-.pending{background:rgba(63,126,178,.08);border-radius:8px;padding:8px 10px;font-size:14px;margin:8px 0}
-pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px;margin:6px 0 4px;font-family:inherit}
-.copyhead{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
-.copyhead span{font-weight:600;font-size:14px}
-.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;margin:3px 4px 3px 0;font-size:14px;background:var(--card);color:var(--ink)}
-.chip.on{border-color:var(--blue);background:rgba(63,126,178,.12);color:var(--blue);font-weight:600}
-.small{font-size:13px;color:var(--sub)}
-.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d2b36;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:20;max-width:90%}
-.runs div{font-size:14px;padding:4px 0;border-top:1px solid var(--line)}
-.runs div:first-child{border-top:0}
+a{color:var(--blue)}a:hover{color:var(--ink)}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:10px;background:var(--soft);min-height:44px;padding:8px 16px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.4}
+button.go{background:var(--blue);color:var(--on)}
+button.sel{background:none;border-bottom:3px solid var(--ink);border-radius:0}button.tab{background:none;color:var(--sub);border-bottom:3px solid transparent;border-radius:0}
+button.plain{background:none;color:var(--blue);padding:8px}
+input,textarea{background:var(--card);border:1.5px solid var(--edge);border-radius:4px;padding:8px 10px;width:100%;min-height:44px;display:block}
+textarea{resize:vertical}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,p{margin:0}h2{font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.sub{color:var(--sub)}
+
 .hide{display:none!important}
-.tabs{display:flex;gap:6px;margin-bottom:10px}
-.tabs button{flex:1;font-weight:600}
-.acts{display:flex;gap:6px;margin-top:10px}
-.acts button{flex:1;word-break:keep-all;line-height:1.35}
-.acts button.on{border-color:var(--blue);color:var(--blue)}
-.offrow{display:flex;gap:6px;align-items:center;flex:1 1 280px;min-width:0}
-.offrow input{flex:1;min-width:0;padding:8px 6px}
-.days{display:flex;gap:6px}
-.days button{flex:1;padding:8px 0}
-.days button.on{background:var(--blue);border-color:var(--blue);color:#fff}
-.tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
-details summary{cursor:pointer;color:var(--sub);font-size:14px}
-.item{position:relative}
-.cnt{position:absolute;right:0;top:2px;font-size:12px;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 8px;pointer-events:none;z-index:2}
-.cnt.bad{color:var(--red)}
-.mark{display:inline-block;font-size:12px;color:var(--amber);border:1px solid var(--amber);border-radius:999px;padding:0 8px;margin-left:6px;font-weight:600;vertical-align:middle}
-.xl{font-size:13px;color:var(--sub);margin:0 0 4px}
-.op{font-size:13px;margin:2px 0 4px;color:var(--sub)}
-.op button{min-height:26px;padding:0 10px;font-size:13px;margin-left:4px;vertical-align:baseline}
-.cm{font-size:14px;margin:2px 0 6px}
-
-/* 話題一覧：たたんだ表示・押した1件だけ開く */
-.it{border-bottom:1px solid var(--line);padding:10px 0}
-.it .row{display:flex;align-items:flex-start;gap:8px}
-.it .main{flex:1;min-width:0;cursor:pointer}
-.it .hl{font-weight:700;font-size:16px;line-height:1.4}
-.it .hl .n{color:var(--blue);margin-right:6px}
-.it .bd{font-size:13px;color:var(--sub);line-height:1.5;margin-top:2px}
-.it .cmt{font-size:13px;margin-top:3px}
-.it .tag{font-size:11px;color:var(--amber);margin-left:4px}
-.arw{display:flex;gap:4px;flex:none}
-.arw button{min-height:34px;width:34px;padding:0;font-size:16px;border-radius:8px}
-.it.open{background:rgba(63,126,178,.05);border-radius:10px;padding:10px 8px;margin:4px -8px}
-.it.open .bd{display:none}
-.pnl{margin-top:8px;display:grid;gap:8px}
-.fld label{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:2px}
-.fld label .bad{color:var(--red)}
-.fld textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;border:1px solid var(--line);border-radius:8px;padding:6px 8px;resize:none;background:var(--card);color:var(--ink)}
-.fld textarea:focus{outline:2px solid var(--blue);border-color:transparent}
-.opn{font-size:13px;color:var(--sub);background:var(--card);border:1px dashed var(--line);border-radius:8px;padding:6px 8px}
-.opn button{min-height:26px;padding:0 10px;font-size:13px;margin-left:6px}
-.pfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
-.cutline{font-size:12px;color:var(--sub);text-align:center;margin:14px 0 4px}
-
-.tagrow{display:flex;align-items:center;gap:6px;margin:4px 0}
-.tagrow span{flex:1}
-.tagrow input{flex:1;min-width:0;width:auto}
-.tagrow button{min-height:34px;width:34px;flex:none;padding:0;font-size:14px}
-.tagadd{display:flex;gap:6px;margin:4px 0 2px}
-.tagadd input,.tagev{flex:1;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
-.tagsec{border-top:1px solid var(--line);padding:10px 0 4px}
-.tagsec h3{margin:0 0 4px;font-size:15px}
-.tagwarn{color:var(--amber);font-size:13px}
-.help ol,.help ul{padding-left:1.3em;margin:4px 0 12px} .help li{margin:4px 0;line-height:1.6} .help p{margin:8px 0}
-.findrow{border-top:1px solid var(--line);padding:8px 0} .findt{line-height:1.5;margin-bottom:4px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:1240px;margin:0 auto;padding:16px 16px 0}
+header h1{font-size:18px;flex:1 1 200px}
+main{max-width:1240px;margin:0 auto;padding:16px 16px 150px}
+#app{display:flex;flex-direction:column;gap:16px}
+#app .card,.panel{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>input{width:auto;flex:1 1 140px}
+.push{margin-left:auto}
+.line{border-top:1px solid var(--line);padding-top:14px}
+.day{font-size:28px;line-height:1.2}
+.chip{border-radius:6px;padding:4px 12px;font-weight:700;background:var(--soft)}
+.chip.yet{background:var(--tint);color:var(--blue)}.chip.done{background:var(--gt);color:var(--green)}.chip.bad{color:var(--red);border:1.5px solid var(--red);background:none}
+.bad{color:var(--red)}
+.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.two>*{min-width:0}.a{flex:1 1 320px}.b{flex:1.3 1 380px}
+#memo{width:100%;border-radius:8px;display:block}
+.seen{display:inline-block;border:1px solid var(--edge);border-radius:4px;padding:0 8px;margin:2px 0;font-size:14px;font-weight:600}
+.it{border-top:1px solid var(--line);padding:10px 0;border-radius:0;position:relative}
+.it.held{z-index:2;background:var(--tint);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.top{display:flex;gap:8px;align-items:flex-start}
+.grip{background:none;width:36px;padding:0;cursor:grab;touch-action:none;flex:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.main{flex:1;min-width:0;background:none;text-align:left;padding:4px 0;font-weight:400}
+.main b,.main .bd{display:block}.main .bd{font-size:14px;color:var(--sub)}
+.pnl{display:flex;flex-direction:column;gap:10px;padding:4px 0 16px}
+.fld label{display:flex;justify-content:space-between;gap:8px;font-weight:600}.fld label span+span{font-weight:400;color:var(--sub)}.fld label span+span.bad{color:var(--red)}
+.idea{text-align:left;font-weight:400;width:100%}
+button.sel,button.tab{padding:8px 16px}
+.txt{background:var(--bg);border-radius:8px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+#days{display:flex;flex-wrap:wrap;gap:8px}
+.findrow{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:6px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.18);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+#bar>div{max-width:1208px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}#barText{flex:1 1 200px;font-weight:600}
+#toast{position:fixed;left:16px;right:16px;bottom:140px;z-index:30;display:none;justify-content:center;pointer-events:none}
+#toast span{background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 18px;font-weight:600}
+dialog{border:0;border-radius:16px;padding:24px;width:calc(100% - 32px);max-width:460px;background:var(--card);color:var(--ink)}dialog.wide{max-width:560px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog .panel{gap:16px}#dTitle{font-size:20px}#dText{white-space:pre-line}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pics button{background:none;padding:6px;text-align:left}.pics button[aria-pressed=true]{outline:3px solid var(--blue)}
+.pics img,.pics i{width:100%;aspect-ratio:20/13;object-fit:cover;border-radius:6px;display:block;background:var(--soft)}
+.days{display:flex;flex-wrap:wrap;gap:8px}.days label{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px;border:1.5px solid var(--edge);border-radius:4px;font-weight:600;cursor:pointer}
+.days input,#tagNl{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--blue)}
+.offrow{display:flex;gap:6px;align-items:center;flex:1 1 280px;min-width:0}.offrow input{flex:1;min-width:0;width:auto;padding:8px 6px}
+.tagrow,.tagadd{display:flex;gap:6px;margin:6px 0}.tagrow input,.tagadd input{flex:1;min-width:0;width:auto}.tagrow button{width:44px;padding:0;flex:none}
+.tagsec{border-top:1px solid var(--line);padding:12px 0 6px}.tagsec h3{margin:0;font-size:16px}.tagwarn,.danger{color:var(--red)}
+.help ol,.help ul{padding-left:1.3em;margin:4px 0 14px}.help li{margin:4px 0}.help p{margin:8px 0}
+.small{color:var(--sub);font-size:14px}
+body.busy .act{opacity:.4;pointer-events:none}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>旭川市のトピックメモ 管理</h1><button id="helpBtn" title="使い方">？使い方</button><button id="setBtn" title="設定">⚙ 設定</button><button id="reloadBtn" title="読み直す">↻</button></header>
+<header><h1>旭川市のトピックメモ 管理</h1><button id="helpBtn">使い方</button><button id="setBtn">設定</button><button id="reloadBtn">読み直す</button></header>
 <main>
-
-<section id="setup" class="card hide">
+<section id="setup" class="card hide panel">
   <h2>はじめに（この端末で1回だけ）</h2>
   <p class="small">GitHubで作った専用の鍵（トークン）を貼ってください。鍵はこの端末のブラウザにだけ保存されます。</p>
-  <input id="tokenIn" type="password" placeholder="github_pat_..." style="width:100%" autocomplete="off">
-  <div class="row" style="margin-top:10px"><button class="primary" id="saveToken">保存して始める</button></div>
+  <input id="tokenIn" type="password" placeholder="github_pat_..." autocomplete="off">
+  <div class="row" style="margin-top:10px"><button class="go" id="saveToken">保存して始める</button></div>
   <p id="setupMsg" class="small"></p>
 </section>
-
 <section id="help" class="card hide">
   <h2>使い方</h2>
   <div class="help">
   <p><b>毎日すること</b></p>
   <ol>
     <li>夜中の0時過ぎに「○月○日号ができました」のメールが届きます。</li>
-    <li>このページで5件の話題と画像を見ます。気になるところは、話題を押して直すか、予備と入れ替えます。</li>
+    <li>このページで5件の話題と画像を見ます。左のつまみ（≡）を動かすと順番が変わり、話題を押すと直せます。予備は「載せる」を押すと5番目に入ります。画像も変えるときは「画像に反映する」を押します。</li>
     <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります（Threadsは2つに分けて）。</li>
-    <li>投稿したら「投稿した」を必ず押します。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
+    <li>投稿したら「投稿済みにする」を必ず押します。間違えたら「取り消す」で戻せます。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
   </ol>
-  <p>夜のうちに明日の分をやりたいときは、「明日の下見」の「明日の分を今つくる」を押します。投稿しそびれた日の分は「この内容を別の日付で使う」で日付を変えて使えます。</p>
+  <p>夜のうちに明日の分をやりたいときは、「明日の下見」の「明日の分を今つくる」を押します。投稿しそびれた日の分は、その日を開いて、画像の下の「日付を変える」で使えます。順番・直した文・ひとことも一緒に移ります。</p>
 
   <p><b>写真</b></p>
   <ul>
     <li>写真はチャットでClaudeに送ります。縦でも横でも使えます。見せる位置はClaudeが決めます。</li>
     <li>画像で見えるのは上の細長い部分だけです。横向きのほうが雰囲気が出ます。縦なら主役を大きめに撮ります。</li>
     <li>「この写真を○日に」と言えば、その日に使います。それまではほかの日に出ません。</li>
-    <li>「投稿した」を押した日の写真は、二度と使いません。残りが5枚を切ると、メールとこのページで知らせます。</li>
+    <li>画像の下の「写真を変える」で、残りの写真から選べます。</li>
+    <li>「投稿済みにする」を押した日の写真は、二度と使いません。残りが5枚を切ると、メールとこのページで知らせます。</li>
   </ul>
 
   <p><b>お金</b></p>
   <ul>
-    <li>かかるのはGemini（Google）の利用料だけです。1回の目安は、メールとこのページの「AI利用の目安」に出ます。</li>
+    <li>かかるのはGemini（Google）の利用料だけです。1回の目安は、メールとこのページのいちばん下に出ます。</li>
     <li>Googleのクレジットが毎月1,593円付きます。足りない分が支払いになります。</li>
     <li>GitHub・このページ・朝の起動（cron-job.org）・メールは無料の範囲です。</li>
   </ul>
@@ -152,113 +120,92 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <ul>
     <li>「失敗しました」のメールが来たら：0時20分に自動でやり直します。それでもだめなら、Claudeにメールの文面を見せてください。</li>
     <li>載せたい話題が20件に入っていないとき：「候補から探す」で言葉を入れて探し、「予備に足す」を押します。除外した話題を戻すのもここからです。</li>
-    <li>作る曜日を変えたい・しばらく休みたいとき：上の「⚙ 設定」の「作る日」から。お休みの日でも「最初から作り直す」でその日の分を作れます。</li>
+    <li>作る曜日を変えたい・しばらく休みたいとき：上の「⚙ 設定」の「作る日」から。お休みの日でも「今日の分を作る」でその日の分を作れます。</li>
     <li>ハッシュタグを変えたいとき：上の「⚙ 設定」から。保存するとすぐ反映されます。</li>
     <li>このページが開けない・読み込めないとき：右上の ↻ を押します。だめならClaudeに画面を見せてください。</li>
+    <li>直している途中のものは、その端末のブラウザに自動で残ります。別の端末には出ません。</li>
   </ul>
   </div>
   <div class="row"><button id="helpBack">戻る</button></div>
 </section>
 
 <section id="settings" class="card hide">
-  <h2>設定：作る日</h2>
-  <p class="small">夜中の0時に自動で作る曜日です。押すと切りかわります。</p>
-  <div id="dayBtns" class="days"></div>
-  <p class="small" style="margin-bottom:4px">お休み期間（この間は自動で作りません）</p>
-  <div class="row"><div class="offrow"><input type="date" id="offFrom">〜<input type="date" id="offTo"></div><button id="offClear">消す</button></div>
-  <p id="nextDay" class="small"></p>
-  <p class="small">お休みの日でも、「今日」の「↻ 最初から作り直す」でその日の分を作れます。</p>
-
-  <h2 style="border-top:1px solid var(--line);padding-top:14px;margin-top:14px">設定：ハッシュタグ</h2>
-  <p class="small">保存すると、すぐ投稿文に反映されます。タグは押せばその場で直せます。</p>
+  <h2>作る日</h2>
+  <p class="small">夜中の0時に自動で作る曜日です。</p>
+  <div id="dayBtns" class="days" style="margin:8px 0 14px"></div>
+  <p style="font-weight:600">お休み期間（この間は自動で作りません）</p>
+  <div class="row"><div class="offrow"><input type="date" id="offFrom" aria-label="お休みの始まり">〜<input type="date" id="offTo" aria-label="お休みの終わり"></div><button id="offClear">消す</button></div>
+  <p id="nextDay" style="font-weight:600;margin:10px 0"></p>
+  <p class="small">お休みの日でも、「今日の分を作る」を押せばその日の分を作れます。</p>
+  <h2 class="line" style="margin-top:18px">ハッシュタグ</h2>
+  <p class="small">保存すると、すぐ投稿文に反映されます。</p>
   <div id="tagBoxes"></div>
-  <label class="small" style="display:flex;align-items:center;gap:6px;margin:10px 0"><input type="checkbox" id="tagNl" style="width:auto;margin:0">ハッシュタグを1行に1つずつ並べる</label>
-  <div class="row">
-    <button class="primary" id="setSave">保存</button>
-    <button id="setBack">戻る</button>
-  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin:14px 0"><input type="checkbox" id="tagNl">ハッシュタグを1行に1つずつ並べる</label>
+  <div class="row"><button id="setBack">戻る</button><button class="go" id="setSave">保存</button></div>
 </section>
 
 <div id="app" class="hide">
-  <div class="card">
-    <div class="tabs"><button id="tabToday">今日</button><button id="tabPreview">明日の下見</button><button id="tabPast">日付を選ぶ</button></div>
-    <div id="previewBox" class="hide">
-      <p class="small">今の市のページの内容で、明日の分を試しに作った見本です（本番の記録は変えません）。本番は明日の夜中の0時に、その時点のページで作り直します。</p>
-      <div class="row"><button id="previewBtn">下見を作り直す（5〜10分）</button></div>
-      <p class="small" style="margin-top:12px">夜のうちに明日の分を仕上げたいときは、下のボタンで明日の分を本番として今つくれます。できたらメールが届き、「日付を選ぶ」から開いて確認・手直しできます。夜中の0時の自動の生成は、できている分を見て何もしません。</p>
-      <div class="row"><button id="tomorrowBtn" class="primary">明日の分を今つくる（5〜10分）</button></div>
+  <section class="card">
+    <div class="row">
+      <h2 id="dayLabel" class="day"></h2><span id="chip" class="chip"></span>
+      <button id="undoPost" class="plain act hide">取り消す</button>
+      <div class="row push"><button id="tabToday">今日に戻る</button><button id="tabPreview">明日の下見</button><button id="tabPast">ほかの日を見る</button></div>
     </div>
-    <div id="pastBox" class="hide"><p class="small">見たい日を選んでください。</p><div id="days"></div></div>
-    <div id="status" class="status s-none" style="margin-top:10px">読み込み中…</div>
-    <div class="acts">
-      <button class="primary hide" id="postedBtn">✓ 投稿した</button>
-      <button class="hide" id="findBtn">🔍 候補から&#8203;探す</button>
-      <button class="hide" id="rerunBtn">↻ 最初から&#8203;作り直す</button>
+    <p id="status" class="hide"></p>
+    <div id="pastBox" class="line hide"><div id="days"></div></div>
+    <div id="acts" class="row line">
+      <button id="postedBtn" class="act">投稿済みにする</button>
+      <button id="findBtn">候補から探す</button>
+      <button id="rerunBtn" class="act">最初から作り直す</button>
+      <button id="previewBtn" class="act">下見を作り直す</button>
+      <button id="tomorrowBtn" class="act">明日の分を今つくる</button>
     </div>
-    <div id="busy" class="pending hide"></div>
-  </div>
-
-  <div id="findCard" class="card hide">
-    <h2>候補から探す</h2>
-    <div class="row"><input id="findQ" placeholder="例：風の子館、除雪、図書館" style="flex:1;min-width:0"></div>
-    <div id="findList"></div>
-    <p class="small">20件に入っていない話題も探せます。「予備に足す」を押すと、いつもと同じやり方で書いて事実確認し、予備のいちばん上に入れます（1〜3分）。</p>
-  </div>
-
-  <div class="two">
-  <div id="imgCard" class="card hide">
-    <h2>画像 <span id="rev" class="small"></span></h2>
-    <img id="memo" class="memo" alt="今日の画像">
-    <div class="row" style="margin-top:8px"><a id="imgLink" download="topic-memo.png"><button>画像を保存</button></a>
-      <span class="small">スマホは画像を長押しでも保存できます</span></div>
-  </div>
-
-  <div id="itemsCard" class="card hide">
-    <h2>話題（上から5件を掲載。6〜20位は予備）</h2>
-    <div id="copyWarn" class="pending hide" style="white-space:pre-line"></div>
-    <div id="usageLine" class="small hide" style="color:var(--sub)"></div>
-    <p class="small">話題を押すと開いて直せます。↑↓で順番を入れかえ、上の5件を掲載します。</p>
-    <div id="items"></div>
-    <div id="opsBox" class="pending hide"></div>
-    <div class="row" style="margin-top:8px">
-      <button class="primary" id="applyOps" disabled>この内容で作り直す</button>
-      <button id="clearOps" class="hide">元に戻す</button>
+    <div id="findCard" class="panel hide">
+      <label for="findQ" style="font-weight:600">20件に入っていない話題を探す</label>
+      <input id="findQ" placeholder="例：風の子館、除雪、図書館">
+      <div id="findList"></div>
+      <p class="small">「予備に足す」を押すと、いつもと同じやり方で書いて事実確認し、予備のいちばん上に入れます（1〜3分、約8円）。</p>
     </div>
+  </section>
+
+  <div id="mainCards" class="two hide">
+    <section class="card a">
+      <h2>画像</h2>
+      <img id="memo" alt="投稿する画像">
+      <div class="row"><a id="imgLink" download="topic-memo.png" class="hide"></a><button id="imgSave" class="go">画像を保存</button><button id="dateBtn" class="act">日付を変える</button><button id="photoBtn" class="act">写真を変える</button></div>
+      <p id="photoWarn" class="small hide"></p>
+    </section>
+    <section class="card b">
+      <h2>載せる5件</h2>
+      <p id="itemsNote" class="small">左のつまみを動かすと順番が変わります。話題を押すと直せます。書きかけは自動で残ります。</p>
+      <p id="copyWarn" class="bad hide"></p>
+      <div id="items"></div>
+    </section>
   </div>
 
-  </div>
+  <section id="textsCard" class="card hide">
+    <h2>投稿する文</h2>
+    <div id="snsTabs" class="row"></div>
+    <div class="two" style="gap:20px">
+      <div class="a panel" style="gap:10px">
+        <label for="hito" id="hitoLabel" style="font-weight:600"></label>
+        <textarea id="hito" rows="3" placeholder="自分で書くか、下の案を押す"></textarea>
+        <p id="xLeft" class="small"></p>
+        <div id="ideas" class="panel" style="gap:6px"></div>
+      </div>
+      <div id="texts" class="b panel" style="gap:18px"></div>
+    </div>
+    <div id="doneRow" class="row line"><span id="doneText" style="flex:1 1 220px"></span><button id="postedBtn2" class="act">投稿済みにする</button></div>
+  </section>
 
-  <div id="textsCard" class="card hide">
-    <h2>投稿する文章</h2>
-    <div class="small">ひとこと（タップすると下の欄に追加。複数選べます）</div>
-    <div id="hito"></div>
-    <div class="small" style="margin-top:6px"><b>X用</b></div>
-    <textarea id="hitoX" rows="2" placeholder="短めの案をタップすると入ります" style="width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);font:inherit"></textarea>
-    <div class="small" style="margin-top:6px"><b>Threads・Instagram・Facebook用</b></div>
-    <textarea id="hitoIn" rows="3" placeholder="案をタップすると順に入ります。自分で書き足し・直しもできます" style="width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);font:inherit"></textarea>
-    <div class="row" style="justify-content:space-between"><span id="xLeft" class="small"></span><button id="hitoClear" style="min-height:32px;padding:2px 10px;font-size:13px">ひとことを消す</button></div>
-    <div id="texts"></div>
-  </div>
-
-  <div id="copyCard" class="card hide">
-    <h2>この内容を別の日付で使う</h2>
-    <div class="row"><input type="date" id="copyTo" style="font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)">
-      <button id="copyBtn">この日付の分として写す</button></div>
-    <p class="small">中身はそのまま、画像の日付だけ変えて作り直します（1〜2分）。元の日の確認用Issueは見送りとして閉じます。</p>
-  </div>
-
-  <div class="card">
-    <h2>実行の状況</h2>
-    <div id="runs" class="runs small"></div>
-  </div>
-
-  <div class="card">
-    <h2>その他</h2>
-    <p class="small"><button id="logout" class="danger">この端末から鍵を消す</button></p>
-  </div>
+  <section class="card">
+    <details><summary>実行の状況と料金</summary><p id="usageLine" class="small"></p><div id="runs" class="small"></div><p><button id="logout" class="danger">この端末から鍵を消す</button></p></details>
+  </section>
 </div>
 </main>
-<div id="toast" class="toast"></div>
+<div id="bar" class="hide" role="status"><div><span id="barText"></span><button id="clearBtn" class="plain">元に戻す</button><button id="applyBtn" class="go">画像に反映する</button></div></div>
+<div id="toast" role="status"><span></span></div>
+<dialog id="dlg" aria-labelledby="dTitle"><div class="panel"><h2 id="dTitle"></h2><p id="dText"></p><div id="dBody"></div><p id="dWarn" class="bad" style="font-weight:600"></p><div class="row" style="justify-content:flex-end"><button id="dNo">やめる</button><button id="dYes" class="go"></button></div></div></dialog>
 
 <script>
 const REPO = "ueccho/asahikawa-topic-memo";
@@ -273,7 +220,7 @@ const mem = {};
 let token = store.get("tm_token");
 let state = { date: null, test: false, res: null, posted: false, ops: [], issue: null, hito: "" };
 
-function toast(msg){ const t=$("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display="none",3500); }
+function toast(msg){ const t = $("toast"); t.firstElementChild.textContent = msg; t.style.display = "flex"; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = "none", 3500); }
 function jstToday(){ const d=new Date(Date.now()+9*3600e3); return d.toISOString().slice(0,10); }
 function el(tag, props={}, ...kids){ const e=document.createElement(tag); Object.assign(e, props); for(const k of kids) e.append(k); return e; }
 function safeUrl(u){ return typeof u==="string" && u.startsWith("https://") ? u : null; }
@@ -296,96 +243,136 @@ $("saveToken").onclick = async () => {
 };
 $("logout").onclick = () => { store.del("tm_token"); token=null; showSetup("鍵を消しました。"); };
 $("reloadBtn").onclick = () => load();
-// 上のボタン3つ：使えるときだけ出す。「候補から探す」は押すと開く
-function showActs(posted, find, rerun){
-  $("postedBtn").classList.toggle("hide", !posted);
-  $("findBtn").classList.toggle("hide", !find);
-  $("rerunBtn").classList.toggle("hide", !rerun);
-  const open = !!(find && state.findOpen);
-  $("findCard").classList.toggle("hide", !open);
-  $("findBtn").classList.toggle("on", open);
+const show = (id, on) => $(id).classList.toggle("hide", !on);
+
+// 確認の画面。「はい」なら true。body に入力欄などを足せる
+function ask({ title, text = "", ok, body, wide, warn = "", canOk = true }){
+  $("dTitle").textContent = title; $("dText").textContent = text; $("dWarn").textContent = warn; $("dYes").textContent = ok; $("dYes").disabled = !canOk;
+  $("dBody").replaceChildren(...(body ? [body] : [])); $("dlg").classList.toggle("wide", !!wide);
+  show("dBody", !!body); show("dWarn", !!warn);
+  return new Promise(res => {
+    const d = $("dlg"); let ans = false;
+    $("dYes").onclick = () => { ans = true; d.close(); }; $("dNo").onclick = () => d.close();
+    d.onclose = () => res(ans); d.showModal();
+  });
 }
-$("findBtn").onclick = () => { state.findOpen = !state.findOpen; showActs(!$("postedBtn").classList.contains("hide"), true, !$("rerunBtn").classList.contains("hide")); if (state.findOpen) $("findQ").focus(); };
-// 見る対象の切りかえ：今日／明日の下見／過去の日
+function askWarn(t){ $("dWarn").textContent = t; show("dWarn", !!t); }
+
+// 書きかけ：順番・直した文・メモ・ひとこと・コピー済みを、日付ごとにこのブラウザへ残す
+const dkey = (date, test) => "tm_draft_" + (test ? "t_" : "") + date;
+function saveDraft(over = {}){
+  if (!state.work) return;
+  const d = { rev: state.res.rev || 1, order: state.work.map(i => i.url), edits: edits(), hx: state.hx, hl: state.hl, copied: state.copied, ...over };
+  store.set(dkey(state.date, state.test), JSON.stringify(d));
+  return d;
+}
+function readDraft(){ try { return JSON.parse(store.get(dkey(state.date, state.test)) || "null"); } catch(e) { return null; } }
+function dropDraft(date = state.date, test = state.test){ store.del(dkey(date, test)); }
+function oldDrafts(){  // 40日より前の書きかけは消す
+  try { const lim = new Date(Date.now() - 40*864e5).toISOString().slice(0,10); Object.keys(localStorage).filter(k => /^tm_draft_/.test(k) && k.slice(-10) < lim).forEach(k => localStorage.removeItem(k)); } catch(e) {}
+}
+function applyDraft(){
+  const d = readDraft(); if (!d) return;
+  state.hx = d.hx || ""; state.hl = d.hl || ""; state.copied = d.copied || {};
+  const by = {}; state.work.forEach(i => by[i.url] = i);
+  // 作り直しなどで中身が変わっていたら、順番と直した文は戻さない（ひとことは残す）
+  if (!d.order || !d.order.every(u => by[u]) || !(d.force || d.rev === (state.res.rev || 1))) return;
+  for (const [u, e] of Object.entries(d.edits || {})) if (by[u]) Object.assign(by[u], e);
+  const added = state.work.filter(i => !d.order.includes(i.url)), seq = d.order.map(u => by[u]);
+  seq.splice(Math.min(5, seq.length), 0, ...added);  // あとから足した予備は、予備のいちばん上へ
+  state.work = seq;
+}
+
+// 見る対象の切りかえ：今日／明日の下見／ほかの日
 function setView(v, date){
-  state.view = v; state.findOpen = false;
+  state.view = v; state.findOpen = false; state.open = null;
   state.test = v === "preview";
-  state.date = v === "today" ? jstToday() : v === "preview" ? nextWeekday() : (date || state.date);
-  $("tabToday").classList.toggle("on", v === "today");
-  $("tabPreview").classList.toggle("on", v === "preview");
-  $("tabPast").classList.toggle("on", v === "past");
-  $("previewBox").classList.toggle("hide", v !== "preview");
-  $("pastBox").classList.toggle("hide", v !== "past");
-  if (v === "past") loadDays();
-  if (v !== "past" || date) load();
-  else { setStatus("s-none", "見たい日を選んでください"); showActs(false, false, false); ["imgCard","itemsCard","textsCard","copyCard"].forEach(i => $(i).classList.add("hide")); }
+  state.date = v === "today" ? jstToday() : v === "preview" ? nextDate() : (date || state.date || jstToday());
+  if (v === "past" && state.date === jstToday()) state.view = "today";
+  show("pastBox", false);
+  load();
 }
 $("tabToday").onclick = () => setView("today");
 $("tabPreview").onclick = () => setView("preview");
-$("tabPast").onclick = () => setView("past");
-
+$("tabPast").onclick = () => { const on = $("pastBox").classList.contains("hide"); show("pastBox", on); if (on) loadDays(); };
 function outDir(){ return (state.test ? "out/test/" : "out/") + state.date; }
 
+let loadNo = 0;
 async function load(){
   if (!token) return showSetup();
-  state.ops = []; state.work = null; $("hitoIn").value = ""; $("hitoX").value = "";
-  setStatus("s-none", "読み込み中…"); showActs(false, false, false);
-  let canPost = false;
-  ["imgCard","itemsCard","textsCard","copyCard"].forEach(i=>$(i).classList.add("hide"));
+  const my = ++loadNo;
+  Object.assign(state, { ops: [], work: null, res: null, hx: "", hl: "", copied: {}, sns: state.sns || 0, loading: true, err: "" });
+  show("mainCards", false); show("textsCard", false); renderBar(); showHead();
   try {
-    const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json")]);
-    state.res = res;
-    state.posted = !state.test && (posted||[]).some(p => p.date === state.date);
-    if (!res) await loadCfg();
-    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? noneToday() : "この日の分はありません");
-    else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
-    else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
-    else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? (state.date > jstToday() ? "。この日に投稿する予定の分です" : "。投稿済みにはなっていません") : ""));
-    if (res && res.ok) { await Promise.all([loadPoolState(), loadCfg()]); await showImage(); renderItems(); renderTexts(); }
-    canPost = !!(res && res.ok && !state.posted && !state.test);
-    renderFind();
-    // 別の日付で使う（過去の日だけ）／写したときの注意
-    $("copyCard").classList.toggle("hide", !(res && res.ok && state.view === "past"));
-    if (!$("copyTo").value || $("copyTo").dataset.from !== state.date) { $("copyTo").value = jstToday(); $("copyTo").dataset.from = state.date; }
-    const u = res && res.usage, uc = $("usageLine");
-    uc.textContent = u && u.calls ? "AI利用の目安：約" + u.yen + "円（呼び出し" + u.calls + "回。2027年からの単価で計算、検索の料金は含みません）" : "";
-    uc.classList.toggle("hide", !(u && u.calls));
-    const cw = (res && res.copy_warnings) || [], wb = $("copyWarn");
-    wb.textContent = cw.length ? res.copied_from + " の分を写しました。日付がずれて気をつけたい話題：" + cw.map(w => w.n + "番目「" + w.headline + "」（" + w.why + "）").join("、") : "";
-    const pw = (res && res.ok && !state.posted && res.photo_warn) || "";
-    if (pw) wb.textContent = (wb.textContent ? wb.textContent + "\n" : "") + "📷 " + pw;
-    wb.classList.toggle("hide", !(cw.length || pw) || state.posted);
-  } catch(e){ setStatus("s-fail", "読み込めませんでした：" + e.message); }
-  showActs(canPost, canPost, state.view === "today");
+    const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json"), loadPoolState(), loadCfg()]);
+    if (my !== loadNo) return;
+    state.res = res; state.postedAt = {}; state.postedDays = [...new Set((posted || []).map(p => p.date))];
+    (posted || []).forEach(p => { if (p.date !== state.date) state.postedAt[p.url] = p.date; });
+    state.posted = !state.test && (posted || []).some(p => p.date === state.date);
+    state.loading = false;
+    if (res && res.ok) {
+      resetWork(); if (!state.posted) applyDraft();
+      renderAll(); show("mainCards", true); show("textsCard", true);
+      await showImage(my);
+    }
+  } catch(e){ if (my !== loadNo) return; state.err = "読み込めませんでした：" + e.message; state.loading = false; }
+  if (my !== loadNo) return;
+  showHead(); renderBar();
+  const u = state.res && state.res.usage;
+  $("usageLine").textContent = u && u.calls ? "この号のAI利用の目安：約" + u.yen + "円（呼び出し" + u.calls + "回。2027年からの単価で計算、検索の料金は含みません）" : "";
   loadRuns();
 }
-function noneToday(){ return isOff(schedOf(setOrDefault()), jstToday()) ? "今日はお休みの設定です。作りたいときは「最初から作り直す」を押してください" : "今日の分はまだできていません（夜中の0時に作ります）"; }
-function setStatus(cls, text){ const s=$("status"); s.className="status "+cls; s.textContent=text; }
+const isReady = () => !!(state.res && state.res.ok && !state.loading);
+function showHead(){
+  const r = state.res, t = state.view === "today", ready = isReady(), c = $("chip");
+  $("dayLabel").textContent = jdate(state.date) + "号";
+  const [cls, txt] = state.loading ? ["", "読み込み中…"] : state.err ? ["bad", "読み込めませんでした"] : !r ? ["", state.test ? "下見はまだありません" : "まだできていません"] : !r.ok ? ["bad", "失敗しました"]
+    : state.posted ? ["done", "✓ 投稿済み"] : state.test ? ["", "明日の下見（見本）"] : state.date > jstToday() ? ["yet", "この日に投稿する予定"] : ["yet", "まだ投稿していません"];
+  c.className = "chip " + cls; c.textContent = txt;
+  const off = t && !r && isOff(schedOf(setOrDefault()), jstToday());
+  const msg = state.loading ? "" : state.err ? state.err : r && !r.ok ? "理由：" + (r.error || "不明") : t && !r ? (off ? "今日はお休みの設定です。作りたいときは「今日の分を作る」を押してください。" : "今日の分は夜中の0時に作ります。待たずに作ることもできます。")
+    : state.test ? "今の市のページで、明日の分を試しに作る見本です。本番の記録は変わりません。明日の分を仕上げてしまうときは「明日の分を今つくる」を押します。" : "";
+  $("status").textContent = msg; show("status", !!msg);
+  show("undoPost", ready && state.posted); show("tabToday", !t); show("tabPreview", state.view !== "preview");
+  const canPost = ready && !state.posted && !state.test;
+  show("postedBtn", canPost); show("findBtn", canPost); show("doneRow", canPost);
+  show("rerunBtn", t && !state.loading && !state.err && !state.posted);
+  $("rerunBtn").textContent = r && r.ok ? "最初から作り直す" : "今日の分を作る"; $("rerunBtn").classList.toggle("go", !(r && r.ok));
+  show("previewBtn", state.test && !state.loading); $("previewBtn").textContent = r ? "下見を作り直す" : "下見を作る";
+  show("tomorrowBtn", state.test && !state.loading);
+  show("acts", ["postedBtn","findBtn","rerunBtn","previewBtn","tomorrowBtn"].some(i => !$(i).classList.contains("hide")));
+  const open = canPost && !!state.findOpen; show("findCard", open); $("findBtn").textContent = open ? "候補を閉じる" : "候補から探す";
+  if (open) renderFind();
+  show("dateBtn", canPost); show("photoBtn", ready && !state.posted); show("itemsNote", !state.posted);
+}
+$("findBtn").onclick = () => { state.findOpen = !state.findOpen; showHead(); if (state.findOpen) $("findQ").focus(); };
 
-async function showImage(){
+async function showImage(my){
   const r = await raw(outDir() + "/memo.png");
   if (!r) return;
-  const url = URL.createObjectURL(await r.blob());
-  $("memo").src = url; $("imgLink").href = url; $("imgLink").download = "トピメモ" + state.date + ".png";
-  $("rev").textContent = state.res.rev ? "（" + state.res.rev + "版）" : "";
-  $("imgCard").classList.remove("hide");
+  const b = await r.blob(); if (my !== loadNo) return;
+  const url = URL.createObjectURL(b);
+  $("memo").src = url; $("memo").alt = jdate(state.date) + "号の画像"; $("imgLink").href = url; $("imgLink").download = "トピメモ" + state.date + ".png";
 }
+$("imgSave").onclick = async () => {
+  if (imgDirty() && !await ask({ title: "画像は、まだ直す前のままです", text: "直したところを画像に入れるには、先に「画像に反映する」を押してください。", ok: "このまま保存する" })) return;
+  $("imgLink").click();
+};
 
 // 一覧で直すための作業用の写し（元の結果は state.res のまま残す）
 function resetWork(){
   const orig = (state.res.items || []).concat(state.res.spares || []);
   state.orig = {}; orig.forEach(it => state.orig[it.url] = it);
+  state.origOrder = orig.map(it => it.url);
   state.work = orig.map(it => ({ ...it, comment: it.comment || "" }));
-  state.ops = [];
 }
 // 全角1・半角0.5で数える（画像の幅の目安）
 function wlen(s){ let n = 0; for (const ch of s || "") n += ch.codePointAt(0) < 0x1100 ? 0.5 : 1; return n; }
-const LIMIT = { headline: 18, x_line: 15, body: 54 };
 function countText(k, v){
   const n = wlen(v);
-  if (k === "headline") return ["見出し " + Math.ceil(n) + "/18字", n > 18];
-  if (k === "x_line") return ["X用 " + Math.ceil(n) + "/15字", n > 15];
-  if (k === "body") return ["本文 " + Math.ceil(n) + "字" + (n > 54 ? "（2行からはみ出しそう）" : "・2行に収まりそう"), n > 54];
+  if (k === "headline") return [Math.ceil(n) + "/18字", n > 18];
+  if (k === "x_line") return [Math.ceil(n) + "/15字", n > 15];
+  if (k === "body") return [Math.ceil(n) + "字" + (n > 54 ? "（2行からはみ出しそう）" : "・2行に収まりそう"), n > 54];
   return ["", false];
 }
 function edits(){
@@ -398,128 +385,222 @@ function edits(){
   }
   return out;
 }
-function isEdited(it){ const o = state.orig[it.url] || {}; return it.edited || ["headline","body","x_line"].some(k => (it[k] || "") !== (o[k] || "")); }
-state.open = null;
+const topUrls = () => state.work.slice(0, 5).map(i => i.url), origTop = () => state.origOrder.slice(0, 5);
+const sameSet = () => topUrls().slice().sort().join() === origTop().slice().sort().join();
+function imgDirty(){ if (!state.work || state.posted) return false; const e = edits(); return topUrls().join() !== origTop().join() || topUrls().some(u => e[u] && ("headline" in e[u] || "body" in e[u])); }
+function renderBar(){
+  const img = imgDirty(), oth = !img && state.work && !state.posted && Object.values(edits()).some(e => "headline" in e || "body" in e || "x_line" in e);
+  show("bar", !!(state.busy || img || oth)); show("clearBtn", !state.busy); show("applyBtn", !state.busy);
+  $("barText").textContent = state.busy || (img ? "画像は、まだ直す前のままです。" : "直した文は、まだこの端末にだけ残っています。");
+  $("applyBtn").textContent = img ? "画像に反映する" : "保存する";
+}
+function touched(){ saveDraft(); renderBar(); renderTexts(); }
+function renderAll(){ renderItems(); renderTexts(); renderBar(); renderWarn(); }
+function renderWarn(){
+  const r = state.res, cw = r.copy_warnings || [];
+  const list = cw.map(w => ({ ...w, i: state.work.findIndex(x => (state.orig[x.url] || {}).headline === w.headline) })).filter(w => w.i >= 0 && w.i < 5);
+  $("copyWarn").textContent = list.length && !state.posted ? "日付を変えたので、気をつけたい話題があります：" + list.map(w => (w.i + 1) + "番目（" + w.why + "）").join("、") : "";
+  show("copyWarn", !!$("copyWarn").textContent);
+  $("photoWarn").textContent = state.posted ? "" : (r.photo_warn || ""); show("photoWarn", !!$("photoWarn").textContent);
+}
+
 function fieldBox(it, k, label, rows, after){
-  const w = el("div", { className: "fld" });
-  const lab = el("label"); const nm = el("span", { textContent: label }); const ct = el("span");
-  lab.append(nm, ct);
-  const ta = el("textarea"); ta.rows = rows; ta.value = it[k] || "";
-  const upd = () => { const [t, bad] = countText(k, it[k]); ct.textContent = t.replace(/^(見出し|本文|X用) /, ""); ct.className = bad ? "bad" : ""; };
-  ta.oninput = () => { it[k] = ta.value.replace(/\s*\n\s*/g, " "); upd(); if (after) after(); renderOps(); renderTexts(); };
+  const w = el("div", { className: "fld" }), id = "f_" + k;
+  const lab = el("label", { htmlFor: id }), ct = el("span"); lab.append(el("span", { textContent: label }), ct);
+  const ta = el("textarea", { id, rows, value: it[k] || "" });
+  const upd = () => { const [t, bad] = countText(k, it[k]); ct.textContent = t; ct.className = bad ? "bad" : ""; };
+  ta.oninput = () => { it[k] = ta.value.replace(/\s*\n\s*/g, " "); upd(); if (after) after(); touched(); };
   upd(); w.append(lab, ta); return w;
 }
+const noOf = i => "【" + String(i + 1).replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0)) + "】";
+const GRIP = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg>';
 function renderItems(){
-  if (!state.work) resetWork();
-  const box = $("items"); box.textContent = "";
-  const all = state.work, N = 5, nMain = Math.min(N, all.length), locked = state.posted;
+  const box = $("items"), all = state.work, locked = state.posted; box.textContent = "";
   all.forEach((it, i) => {
-    if (i === nMain) box.append(el("div", { className: "cutline", textContent: "── ここから予備（掲載されません）──" }));
-    const sp = i >= nMain, open = state.open === it.url && !locked;
-    const d = el("div", { className: "it" + (sp ? " sp" : "") + (open ? " open" : "") });
-    const row = el("div", { className: "row" });
-    const main = el("div", { className: "main" });
-    const ht = el("span", { textContent: it.headline }), tg = el("span", { className: "tag", textContent: "✎" });
-    const hl = el("div", { className: "hl" }, el("span", { className: "n", textContent: String(i + 1) }), ht, tg);
-    const after = () => { ht.textContent = it.headline; tg.classList.toggle("hide", !isEdited(it)); }; after();
-    main.append(hl);
-    main.append(el("div", { className: "bd", textContent: it.body }));
-    if ((it.comment || "").trim() && !open) main.append(el("div", { className: "cmt", textContent: "✍️" + it.comment }));
-    if (!locked) main.onclick = () => { state.open = open ? null : it.url; renderItems(); };
-    row.append(main);
+    if (i === 5) box.append(el("div", { id: "spareHead" }, el("h2", { textContent: "予備（載りません）", style: "padding:18px 0 8px" })));
+    const sp = i >= 5, open = state.open === it.url && !locked;
+    const d = el("div", { className: "it" }), top = el("div", { className: "top" });
     if (!locked) {
-      const arw = el("div", { className: "arw" });
-      const up = el("button", { textContent: "↑", title: "上へ" }); up.disabled = i === 0; up.onclick = () => doOp("up:" + (i + 1));
-      const dn = el("button", { textContent: "↓", title: "下へ" }); dn.disabled = i === all.length - 1; dn.onclick = () => doOp("down:" + (i + 1));
-      arw.append(up, dn); row.append(arw);
+      const g = el("button", { className: "grip", innerHTML: GRIP }); g.setAttribute("aria-label", it.headline + "の順番を変える");
+      g.onpointerdown = e => grab(e, it.url);
+      g.onkeydown = e => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); slideTo(it.url, i + (e.key === "ArrowUp" ? -1 : 1), true); } };
+      top.append(g);
     }
-    d.append(row);
+    const nm = el("b"), bd = el("span", { className: "bd" }), after = () => { nm.replaceChildren(el("span", { className: "no", textContent: sp ? "" : noOf(i) }), it.headline); bd.textContent = it.body; }; after();
+    const main = el("button", { className: "main", disabled: locked, style: locked ? "opacity:1;cursor:default" : "" }, nm);
+    const seen = state.postedAt[it.url]; if (seen) main.append(el("span", { className: "seen", textContent: jdate(seen) + "に投稿済み" }));
+    if (it.overflow && !sp) main.append(el("span", { className: "seen bad", textContent: "画像からはみ出しています" }));
+    main.append(bd); main.setAttribute("aria-expanded", open);
+    main.onclick = () => { state.open = open ? null : it.url; renderItems(); };
+    top.append(main);
+    if (sp && !locked) { const b = el("button", { textContent: "載せる" }); b.onclick = () => { slideTo(it.url, 4); toast("5番目に入れました。前の5番目は予備に移りました"); }; top.append(b); }
+    d.append(top);
     if (open) {
       const p = el("div", { className: "pnl" });
-      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "本文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1, after), fieldBox(it, "comment", "✍️ 意見（自分用のメモ。投稿文には入りません）", 2));
+      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "画像に載る文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1), fieldBox(it, "comment", "自分用のメモ（投稿文には入りません）", 2));
       if (it.opinion && !(it.comment || "").includes(it.opinion)) {
-        const o = el("div", { className: "opn", textContent: "意見案：" + it.opinion });
-        const b = el("button", { textContent: "入れる" }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; renderItems(); renderTexts(); renderOps(); };
-        o.append(b); p.append(o);
+        const b = el("button", { className: "idea", textContent: "意見案：" + it.opinion }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; touched(); renderItems(); }; p.append(b);
       }
-      const f = el("div", { className: "pfoot" });
-      const u = safeUrl(it.url); if (u) f.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページ ↗" }));
-      const pp = poolData[it.url] || {};
-      if (sp && state.view !== "past") {
-        const act = (label, action, cls) => { const b = el("button", { textContent: label, className: cls || "" }); b.onclick = () => poolAct(it.url, action, b); f.append(b); };
+      const f = el("div", { className: "row" }), u = safeUrl(it.url), pp = poolData[it.url] || {};
+      if (u) f.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページを見る" }));
+      if (sp && !state.test && state.date >= jstToday()) {
+        const act = (label, action, cls) => { const b = el("button", { textContent: label, className: "act " + (cls || "") }); b.onclick = () => poolAct(it.url, action); f.append(b); };
         if (pp.st === "excluded") act("除外を戻す", "restore");
-        else { pp.pin ? act("次に入れるをやめる", "unpin") : act("📌 次に入れる", "pin"); act("除外", "exclude", "danger"); }
+        else { pp.pin ? act("次に入れるのをやめる", "unpin") : act("次の号に入れる", "pin"); act("今後出さない", "exclude", "danger"); }
       }
-      p.append(f);
-      if (it.overflow) p.append(el("p", { className: "small", style: "color:var(--red);margin:0", textContent: "⚠ 画像からはみ出しています" }));
-      d.append(p);
+      p.append(f); d.append(p);
     }
     box.append(d);
   });
-  if (all.length <= nMain) box.append(el("p", { className: "small", textContent: "この日は予備がありません" }));
-  $("applyOps").classList.toggle("hide", locked);
-  $("itemsCard").classList.remove("hide");
-  renderOps();
 }
-// 並べかえ（swap.py と同じ動き）。押したらその場で並びを変え、作り直すときに同じ順で送る
-function doOp(op){
-  const all = state.work;
-  const [kind, a] = op.split(":"); const i = Number(a) - 1, j = kind === "up" ? i - 1 : i + 1;
-  if (j < 0 || j >= all.length) return;
-  [all[i], all[j]] = [all[j], all[i]];
-  state.ops.push({ op });
-  renderItems();
-}
-function changed(){ return state.ops.length > 0 || Object.keys(edits()).length > 0; }
-function renderOps(){
-  const b = $("opsBox"), on = changed();
-  b.classList.toggle("hide", !on);
-  b.textContent = on ? "並べかえ・手直しは、下の投稿文には反映済みです。画像と保存には「この内容で作り直す」を押してください。" : "";
-  $("applyOps").disabled = !on;
-  $("clearOps").classList.toggle("hide", !on);
-}
-$("clearOps").onclick = () => { resetWork(); renderItems(); renderTexts(); };
 
-$("applyOps").onclick = async () => {
-  if (!changed()) return;
-  const ops = state.ops.map(o => o.op).join(",");
-  const e = edits();
-  await dispatch("swap.yml", { date: state.date, ops, edits: Object.keys(e).length ? JSON.stringify(e) : "", test: String(state.test) }, "作り直しています（2〜3分）…");
-};
+// ドラッグでの並べかえ。持った行は指についてきて、ほかの行はすべってよける
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let drag = null;
+function measure(){
+  const rows = [...$("items").querySelectorAll(".it")], head = $("spareHead");
+  return { rows, head, top: $("items").getBoundingClientRect().top, hs: rows.map(r => r.offsetHeight), hh: head ? head.offsetHeight : 0 };
+}
+function tops(order, m){ let y = 0; const t = {}; order.forEach((k, i) => { if (i === 5) { t.head = y; y += m.hh; } t[k] = y; y += m.hs[k]; }); return t; }
+function paint(m, from, to, dy){  // dy が null なら、決まった場所へすべらせる
+  const base = m.hs.map((_, i) => i), ord = base.slice(); ord.splice(to, 0, ord.splice(from, 1)[0]);
+  const t0 = tops(base, m), t1 = tops(ord, m), ease = calm() ? "none" : "transform .2s cubic-bezier(.2,.8,.2,1)";
+  m.rows.forEach((r, i) => {
+    const held = i === from; r.classList.toggle("held", held);
+    r.style.transition = held && dy !== null ? "none" : ease;
+    r.style.transform = held && dy !== null ? "translateY(" + dy + "px) scale(1.015)" : "translateY(" + (t1[i] - t0[i]) + "px)";
+    const n = r.querySelector(".no"), k = ord.indexOf(i); if (n) n.textContent = k < 5 ? noOf(k) : "";
+  });
+  if (m.head) { m.head.style.transition = ease; m.head.style.transform = "translateY(" + (t1.head - t0.head) + "px)"; }
+}
+function settle(m, from, to, focus){
+  paint(m, from, to, null);
+  setTimeout(() => {
+    drag = null;
+    if (from !== to) { const a = state.work; a.splice(to, 0, a.splice(from, 1)[0]); saveDraft(); renderTexts(); renderBar(); renderWarn(); }
+    renderItems(); if (focus) { const g = $("items").querySelectorAll(".grip")[to]; if (g) g.focus(); }
+  }, calm() ? 0 : 210);
+}
+function closeOpen(){ if (state.open) { state.open = null; renderItems(); } }
+function slideTo(url, to, focus){
+  if (drag || to < 0 || to >= state.work.length) return;
+  closeOpen(); drag = true; const from = state.work.findIndex(x => x.url === url), m = measure();
+  m.rows[from].offsetHeight; settle(m, from, to, focus);
+}
+function grab(e, url){
+  if (drag || e.button) return;
+  e.preventDefault(); closeOpen(); drag = true;
+  const from = state.work.findIndex(x => x.url === url), m = measure(), y0 = e.clientY, base = tops(m.hs.map((_, i) => i), m), id = e.pointerId;
+  let y = y0, to = from, live = true;
+  const loop = () => {
+    if (!live) return;
+    const edge = y < 80 ? -9 : y > innerHeight - 90 ? 9 : 0; if (edge) scrollBy(0, edge);
+    const dy = (y - y0) - ($("items").getBoundingClientRect().top - m.top), mid = base[from] + dy + m.hs[from] / 2;
+    to = m.hs.filter((h, i) => i !== from && base[i] + h / 2 < mid).length;
+    paint(m, from, to, dy); requestAnimationFrame(loop);
+  };
+  const mv = ev => { if (ev.pointerId === id) y = ev.clientY; };
+  const end = ev => { if (ev.pointerId !== id) return; live = false; removeEventListener("pointermove", mv); removeEventListener("pointerup", end); removeEventListener("pointercancel", end); settle(m, from, to); };
+  addEventListener("pointermove", mv); addEventListener("pointerup", end); addEventListener("pointercancel", end); loop();
+}
+
+$("clearBtn").onclick = () => { state.open = null; resetWork(); saveDraft(); renderAll(); };
+const cur = () => { const e = edits(); return { order: JSON.stringify(state.work.map(i => i.url)), edits: Object.keys(e).length ? JSON.stringify(e) : "" }; };
+async function redraw(photo, msg){
+  const date = state.date, test = state.test;
+  await dispatch("swap.yml", { date, test: String(test), photo: photo || "", ...cur() }, msg, () => keepDraft(date, test));
+}
+// 反映が終わったあとも、待っている間に直した分は残す（反映済みの分は元と同じになるので消える）
+function keepDraft(date, test, to){
+  let d; try { d = JSON.parse(store.get(dkey(date, test)) || "null"); } catch(e) {}
+  if (d) store.set(dkey(to || date, test), JSON.stringify({ ...d, force: true, copied: to ? {} : d.copied }));
+  if (to) dropDraft(date, test);
+}
+$("applyBtn").onclick = () => { saveDraft(); redraw("", "画像に反映しています（1〜2分）"); };
 $("rerunBtn").onclick = async () => {
-  if (!confirmTwice($("rerunBtn"), "もう一度\u200b押す")) return toast("もう一度押すと、Geminiで選び直して最初から作ります。入れかえだけなら不要です");
-  await dispatch("daily.yml", { date: state.date, test: String(state.test), force: "true" }, "最初から作り直しています（5〜10分）…");
+  const has = state.res && state.res.ok, date = state.date;
+  if (!await ask(has ? { title: jdate(date) + "号を最初から作り直しますか？", text: "話題を選び直すので、今の順番・直した文・ひとことは消えます。\n5〜10分、AI代が100円前後かかります。", ok: "作り直す" } : { title: jdate(date) + "号を作りますか？", text: "5〜10分、AI代が100円前後かかります。", ok: "作る" })) return;
+  await dispatch("daily.yml", { date, test: "false", force: "true" }, "作っています（5〜10分）", () => dropDraft(date, false));
 };
-function confirmTwice(btn, msg){
-  if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; return true; }
-  btn.dataset.label = btn.textContent; btn.dataset.armed = "1"; btn.textContent = msg;
-  setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 5000);
-  return false;
-}
+$("previewBtn").onclick = async () => {
+  const date = state.date;
+  if (!await ask({ title: "明日の下見を作りますか？", text: "見本なので、本番の記録は変わりません。\n5〜10分、AI代が100円前後かかります。", ok: "作る" })) return;
+  await dispatch("daily.yml", { date, test: "true", force: "true" }, "明日の下見を作っています（5〜10分）", () => dropDraft(date, true));
+};
+$("tomorrowBtn").onclick = async () => {
+  const d = nextDate();
+  if (!await ask({ title: jdate(d) + "号を今つくりますか？", text: "明日の分を本番として作ります。もうできているときは何もしません。\n夜中の0時の自動の生成は、できている分があれば何もしません。\n5〜10分、AI代が100円前後かかります。", ok: "今つくる" })) return;
+  if (await dispatch("daily.yml", { date: d, test: "false", force: "false" }, jdate(d) + "号を作っています（5〜10分）")) setView("past", d);
+};
+$("dateBtn").onclick = async () => {
+  const from = state.date, inp = el("input", { type: "date", id: "newDate", value: from === jstToday() ? nextDate() : jstToday() });
+  let exists = false, n = 0;
+  const check = async () => {
+    const to = inp.value, k = ++n; exists = false; $("dYes").disabled = true;
+    if (!to || to === from) return askWarn(to ? "今と同じ日付です。" : "");
+    if (state.postedDays.includes(to)) return askWarn(jdate(to) + "号はもう投稿済みなので、この日付には変えられません。");
+    askWarn("");
+    try { const r = await raw("out/" + to + "/result.json"); if (k !== n) return; exists = !!r; } catch(e) { if (k === n) askWarn("確認できませんでした：" + e.message); return; }
+    if (exists) askWarn(jdate(to) + "号はもうあります。変えると、そちらは消えます。");
+    $("dYes").disabled = false;
+  };
+  inp.onchange = check;
+  const p = ask({ title: jdate(from) + "号の日付を変えます", text: "今の順番・直した文・ひとこと・メモは、そのまま新しい日付に移ります。\n1〜2分かかります。" + (sameSet() ? "お金はかかりません。" : "載せる5件が変わっているので、ひとこと案の作り直しに数円かかります。"), ok: "この日付に変える", body: el("label", { style: "font-weight:600" }, "新しい日付", inp), canOk: false });
+  check();
+  if (!await p) return;
+  const to = inp.value; saveDraft();
+  if (await dispatch("copy.yml", { from, date: to, force: String(exists), photo: "", ...cur() }, jdate(to) + "号に変えています（1〜2分）", () => keepDraft(from, false, to), false)) setView(to === jstToday() ? "today" : "past", to);
+};
+const SEASON = m => m === 12 || m <= 3 ? "winter" : m <= 5 ? "spring" : m <= 8 ? "summer" : "autumn", picCache = {};
+$("photoBtn").onclick = async () => {
+  const date = state.date, dir = "assets/photos/" + SEASON(Number(date.slice(5, 7)));
+  try {
+    const [r, st] = await Promise.all([gh("/contents/" + dir + "?ref=main&t=" + Date.now()), json("data/photos.json")]);
+    const files = r.ok ? (await r.json()).filter(f => /\.jpe?g$/i.test(f.name)).map(f => f.name) : [];
+    if (!files.length) return toast("この季節の写真がまだありません");
+    const used = (st || {}).used || {}, held = Object.fromEntries(Object.entries((st || {}).reserved || {}).filter(([d]) => d > date).map(([d, f]) => [f, d]));
+    let pick = state.res.photo; const box = el("div", { className: "pics" });
+    files.sort((a, b) => !!used[a] - !!used[b]).forEach(f => {
+      const no = used[f] && used[f] !== date, ph = el("i"), b = el("button", { type: "button", disabled: !!no }, ph);
+      b.append(el("span", { className: "small", textContent: f === state.res.photo ? "今の写真" : no ? jdate(used[f]) + "に使用済み" : held[f] ? jdate(held[f]) + "用に取り置き中" : "" }));
+      b.setAttribute("aria-pressed", f === pick); b.setAttribute("aria-label", "写真 " + f);
+      b.onclick = () => { pick = f; [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b)); $("dYes").disabled = pick === state.res.photo; };
+      box.append(b);
+      (picCache[f] = picCache[f] || raw(dir + "/" + f).then(x => x.blob()).then(x => URL.createObjectURL(x))).then(u => ph.replaceWith(el("img", { src: u, alt: "" })), () => { delete picCache[f]; });
+    });
+    if (!await ask({ title: "写真を変えます", text: "1〜2分で画像ができます。" + (imgDirty() ? "直したところも一緒に反映します。" : ""), ok: "この写真にする", body: box, wide: true, canOk: false })) return;
+    saveDraft(); await redraw(pick, "写真を変えています（1〜2分）");
+  } catch(e) { toast("写真を読めませんでした：" + e.message); }
+};
 
-async function dispatch(wf, inputs, msg){
+// GitHubの処理を始めて、終わるまで待つ。うまくいったら true
+async function dispatch(wf, inputs, msg, done, reload = true){
+  if (state.busy) { toast("今の処理が終わるまで待ってください"); return false; }
+  busy(msg);
   try {
     const since = new Date(Date.now() - 5000).toISOString();
     const r = await gh("/actions/workflows/" + wf + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
     if (r.status !== 204) throw new Error(r.status);
-    busy(msg);
-    await waitRun(wf, since);
-  } catch(e){ busy(""); toast("始められませんでした：" + e.message); }
+    return await waitRun(wf, since, msg, done, reload);
+  } catch(e){ busy(""); toast("できませんでした：" + e.message); return false; }
 }
-function busy(msg){ const b=$("busy"); b.textContent=msg; b.classList.toggle("hide", !msg); }
-async function waitRun(wf, since){
-  for (let i = 0; i < 120; i++) {
-    await new Promise(s => setTimeout(s, 8000));
-    const r = await gh("/actions/workflows/" + wf + "/runs?per_page=3");
-    const run = (await r.json()).workflow_runs.find(x => x.created_at >= since);
-    if (run && run.status === "completed") {
-      busy("");
-      toast(run.conclusion === "success" ? "できました" : "失敗しました。確認用Issueと下の状況を見てください");
-      return load();
+function busy(msg){ state.busy = msg; document.body.classList.toggle("busy", !!msg); renderBar(); }
+async function waitRun(wf, since, msg, done, reload = true){
+  const t0 = Date.now(), tick = setInterval(() => busy(msg + "… " + Math.round((Date.now() - t0) / 1000) + "秒"), 1000);
+  try {
+    while (Date.now() - t0 < 16*60e3) {
+      await new Promise(s => setTimeout(s, 6000));
+      let run; try { run = (await (await gh("/actions/workflows/" + wf + "/runs?per_page=3")).json()).workflow_runs.find(x => x.created_at >= since); } catch(e) { continue; }
+      if (run && run.status === "completed") {
+        const ok = run.conclusion === "success"; clearInterval(tick); busy("");
+        if (ok && done) done();
+        toast(ok ? "できました" : "失敗しました。いちばん下の「実行の状況」を見てください");
+        if (reload && ok) await load(); else loadRuns();
+        return ok;
+      }
     }
-    if (run) busy($("busy").textContent.replace(/（.*$/, "") + "（" + (i*8) + "秒経過）");
-  }
-  busy(""); toast("時間がかかっています。あとで読み直してください");
+    toast("時間がかかっています。あとで「読み直す」を押してください"); return false;
+  } finally { clearInterval(tick); if (state.busy) busy(""); }
 }
 
 // 投稿文の組み立て（asahikawa-topic-memo の run.py の texts() と同じ形。変えるときは両方そろえる）
@@ -548,51 +629,118 @@ function buildTexts(items, hito, hitoX){
 }
 // Threadsの数え方：500字まで。絵文字はUTF-8のバイト数で数える
 function threadsLen(s){ let n = 0; for (const ch of s) n += /\p{Extended_Pictographic}|\uFE0F/u.test(ch) ? new TextEncoder().encode(ch).length : 1; return n; }
-function renderTexts(){
-  if (!state.res || !state.res.ok) return;  // 今日の分がない日に設定を保存したとき
-  const { hitokoto = [] } = state.res;
-  const nShort = state.res.hitokoto_short != null ? state.res.hitokoto_short : 3;
-  if (!CFG || !state.work) return;
-  const hb = $("hito"); hb.textContent = "";
-  const add = (id, h) => { const v = $(id).value.trim(); if (!v.includes(h)) $(id).value = v ? v + "\n" + h : h; };
-  const chip = (h, short) => {
-    const used = $("hitoIn").value.includes(h) || (short && $("hitoX").value.includes(h));
-    const c = el("button", { className: "chip" + (used ? " on" : ""), textContent: h });
-    c.onclick = () => { add("hitoIn", h); if (short) add("hitoX", h); renderTexts(); };  // 短めは両方、長めはX以外にだけ
-    return c;
-  };
-  const sh = hitokoto.slice(0, nShort), lg = hitokoto.slice(nShort);
-  if (sh.length) hb.append(el("div", { className: "small", textContent: "短め（X用とほかの両方に入ります）" }), el("div", { className: "chips" }, ...sh.map(h => chip(h, true))));
-  if (lg.length) hb.append(el("div", { className: "small", textContent: "長め（話題ごと。Threads・Instagram・Facebook用にだけ入ります）" }), el("div", { className: "chips" }, ...lg.map(h => chip(h, false))));
-  const t = buildTexts(state.work.slice(0, 5), $("hitoIn").value.trim(), $("hitoX").value.trim());
-  const blocks = [["X 本文", t.x, xlen(t.x), 280], ["X 返信（リンク）", t.x_reply, xlen(t.x_reply), 280],
-    ["Threads 本文", t.threads, threadsLen(t.threads), 500], ["Threads 返信1（リンク）", t.threads_reply, threadsLen(t.threads_reply), 500],
-    ...(t.threads_reply2 ? [["Threads 返信2（リンク）", t.threads_reply2, threadsLen(t.threads_reply2), 500]] : []),
-    ["Instagram・Facebook（共通）", t.insta_fb, [...t.insta_fb].length, 2200]];
-  const box = $("texts"); box.textContent = "";
-  for (const [name, text, n, max] of blocks) {
-    const head = el("div", { className: "copyhead" }, el("span", { textContent: name + "（" + n + "/" + max + "）", style: n > max ? "color:var(--red)" : "" }));
-    const b = el("button", { textContent: "コピー" }); b.onclick = () => copy(text);
-    head.append(b);
-    box.append(head, el("pre", { textContent: text }));
-    if (n > max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "上限を" + (n - max) + "超えています。ひとことを短くしてください" }));
-    if (name === "X 本文" && t.x_dropped && n <= max) box.append(el("p", { className: "small", style: "color:var(--red)", textContent: "ハッシュタグ込みだと280を" + (t.x_full - 280) + "超えるので、今はXのハッシュタグを外して作っています。ひとことを短くすると付きます" }));
-  }
-  const left = 280 - t.x_full;  // 残りはいつもハッシュタグ込みで数える
-  $("xLeft").textContent = (left >= 0 ? "X：あと" + left + "（全角" + Math.floor(left / 2) + "字くらい）" : "X：ハッシュタグ込みで" + (-left) + "超え（今はタグを外しています）") + "／Threads：あと" + (500 - threadsLen(t.threads)) + "字";
-  $("xLeft").style.color = left < 0 || threadsLen(t.threads) > 500 ? "var(--red)" : "";
-  $("textsCard").classList.remove("hide");
-}
-function fill(text){ const h = $("hitoIn").value.trim(); return h ? text.replace("（ひとこと）", h) : text.replace("（ひとこと）\n", "").replace("\n（ひとこと）", ""); }
 // Xの数え方：URLは23、半角は1、全角は2。上限280
 function xlen(s){ let n = 0; s = s.replace(/https?:\/\/\S+/g, () => { n += 23; return ""; }); for (const ch of s) n += ch.codePointAt(0) < 0x1100 ? 1 : 2; return n; }
-$("hitoIn").oninput = () => renderTexts();
-$("hitoX").oninput = () => renderTexts();
-$("hitoClear").onclick = () => { $("hitoIn").value = ""; $("hitoX").value = ""; renderTexts(); };
-async function copy(text){
-  try { await navigator.clipboard.writeText(text); toast("コピーしました"); }
-  catch(e){ const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast("コピーしました"); } catch(_) { toast("コピーできませんでした"); } ta.remove(); }
+const SNS = [["X"], ["Threads"], ["Instagram・Facebook"]];
+function renderTexts(){
+  if (!isReadyForText()) return;
+  const t = buildTexts(state.work.slice(0, 5), state.hl.trim(), state.hx.trim()), isX = state.sns === 0;
+  const all = [[["本文", t.x, 280, xlen], ["返信（リンク）", t.x_reply, 280, xlen]],
+    [["本文", t.threads, 500, threadsLen], ["返信1（リンク）", t.threads_reply, 500, threadsLen], ...(t.threads_reply2 ? [["返信2（リンク）", t.threads_reply2, 500, threadsLen]] : [])],
+    [["本文", t.insta_fb, 2200, s => [...s].length]]];
+  const copied = i => state.copied[i] === all[i][0][1];  // コピーしたあとに文が変わったら、印は消える
+  const tabs = $("snsTabs"); tabs.textContent = "";
+  SNS.forEach(([name], i) => { const b = el("button", { className: state.sns === i ? "sel" : "tab", textContent: name + (copied(i) ? "（コピー済み）" : "") }); b.setAttribute("aria-pressed", state.sns === i); b.onclick = () => { state.sns = i; renderTexts(); }; tabs.append(b); });
+  $("hitoLabel").textContent = isX ? "ひとこと（X用）" : "ひとこと（Threads・Instagram・Facebook用）";
+  const h = $("hito"), v = isX ? state.hx : state.hl; if (h.value !== v) h.value = v; h.disabled = state.posted;
+  const left = 280 - t.x_full;  // 残りはハッシュタグ込みで数える
+  $("xLeft").textContent = !isX ? "" : left >= 0 ? "あと全角" + Math.floor(left / 2) + "字くらい入ります" : "ハッシュタグ込みで全角" + Math.ceil(-left / 2) + "字くらい多いので、今はハッシュタグを外しています";
+  $("xLeft").className = isX && left < 0 ? "bad" : "small";
+  const list = state.res.hitokoto || [], ns = state.res.hitokoto_short != null ? state.res.hitokoto_short : 3, ib = $("ideas"); ib.textContent = "";
+  if (!state.posted) (isX ? list.slice(0, ns) : list.slice(ns).concat(list.slice(0, ns))).forEach(x => { const b = el("button", { className: "idea", textContent: x }); b.onclick = () => { const c = $("hito").value.trim(); if (!c.includes(x)) setHito(c ? c + "\n" + x : x); }; ib.append(b); });
+  const box = $("texts"); box.textContent = "";
+  for (const [name, text, max, len] of all[state.sns]) {
+    const n = len(text), b = el("button", { className: "go", textContent: "コピー" });
+    b.onclick = async () => { if (await copy(text) && name === "本文") { state.copied[state.sns] = text; saveDraft(); renderTexts(); } };
+    box.append(el("div", { className: "panel", style: "gap:8px" }, el("div", { className: "row" }, el("span", { textContent: name, style: "flex:1;font-weight:700" }), b), el("div", { className: "txt", textContent: text }),
+      ...(n > max ? [el("p", { className: "bad", textContent: "上限（" + max + "字）を" + (n - max) + "超えています。ひとことを短くしてください" })] : [])));
+  }
+  const done = [0, 1, 2].every(copied);
+  $("doneText").textContent = done ? "全部コピーしました。投稿できたら、押してください。" : "投稿し終わったら押してください。押さないと、同じ話題や写真がまた出ます。";
+  $("postedBtn2").classList.toggle("go", done);
 }
+function isReadyForText(){ return !!(CFG && state.work && state.res && state.res.ok); }
+function setHito(v){ if (state.sns === 0) state.hx = v; else state.hl = v; saveDraft(); renderTexts(); }
+$("hito").oninput = () => setHito($("hito").value);
+async function copy(text){
+  try { await navigator.clipboard.writeText(text); toast("コピーしました"); return true; }
+  catch(e){ const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch(_) {} ta.remove(); toast(ok ? "コピーしました" : "コピーできませんでした"); return ok; }
+}
+
+// 投稿済みにする・取り消す（確認用Issueを閉じる・開き直す。記録は posted.yml が付ける）
+async function flipIssue(open, msg){
+  if (state.busy) return toast("今の処理が終わるまで待ってください");
+  const date = state.date; busy(msg);
+  try {
+    const r = await gh("/issues?state=" + (open ? "closed" : "open") + "&labels=" + encodeURIComponent("トピックメモ") + "&per_page=50&t=" + Date.now());
+    const is = (await r.json()).find(i => (i.body || "").includes("topic-memo-date: " + date) && !i.title.includes("失敗") && !i.labels.some(l => l.name === "試運転") && (!open || i.state_reason === "completed"));
+    if (!is) throw new Error("この日の確認用Issueが見つかりません");
+    const since = new Date(Date.now() - 5000).toISOString();
+    const p = await gh("/issues/" + is.number, { method: "PATCH", body: JSON.stringify(open ? { state: "open" } : { state: "closed", state_reason: "completed" }) });
+    if (!p.ok) throw new Error(p.status);
+    await waitRun("posted.yml", since, msg);
+  } catch(e){ busy(""); toast("できませんでした：" + e.message); }
+}
+async function markPosted(){
+  if (!sameSet() && !await ask({ title: "画像と話題が違っています", text: "載せる5件を変えたあと、まだ「画像に反映する」を押していません。\nこのまま投稿済みにすると、変える前の5件が記録されます。", ok: "このまま投稿済みにする" })) return;
+  await flipIssue(false, "投稿済みにしています");
+}
+$("postedBtn").onclick = markPosted; $("postedBtn2").onclick = markPosted;
+$("undoPost").onclick = () => flipIssue(true, "取り消しています");
+
+async function loadRuns(){
+  try {
+    const r = await gh("/actions/runs?per_page=6"), box = $("runs"), runs = (await r.json()).workflow_runs; box.textContent = "";
+    for (const run of runs) {
+      const when = new Date(run.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      const st = run.status !== "completed" ? "実行中" : run.conclusion === "success" ? "成功" : run.conclusion === "skipped" ? "対象外" : "失敗";
+      box.append(el("div", { textContent: when + "　" + run.name + "　" + st }));
+    }
+  } catch(e){}
+}
+async function loadDays(){
+  const box = $("days"); box.textContent = "読み込み中…";
+  try {
+    const r = await gh("/contents/out?ref=main&t=" + Date.now()); if (!r.ok) throw new Error(r.status);
+    const today = jstToday(), all = (await r.json()).filter(x => x.type === "dir" && /^\d{4}-\d{2}-\d{2}$/.test(x.name)).map(x => x.name);
+    // 先の日を先に、そのあと過去の日を新しい順に
+    const days = all.filter(d => d > today).sort().concat(all.filter(d => d <= today).sort().reverse().slice(0, 30));
+    box.textContent = days.length ? "" : "ほかの日の分はまだありません";
+    days.forEach(d => { const b = el("button", { textContent: jdate(d) + (d > today ? "（予定）" : d === today ? "（今日）" : ""), disabled: d === state.date && !state.test }); b.onclick = () => setView("past", d); box.append(b); });
+  } catch(e){ box.textContent = "読み込めませんでした：" + e.message; }
+}
+function nextDate(){ return new Date(Date.now() + 9*3600e3 + 864e5).toISOString().slice(0,10); }
+
+// 台帳（次に入れる・除外の状態）
+let poolData = {};
+const ST_LABEL = { cand: "候補", excluded: "除外中", ended: "終了", reserved: "予約", ng: "対象外", posted: "投稿済み" };
+function renderFind(){
+  const box = $("findList"); box.textContent = "";
+  const words = ($("findQ").value || "").trim().split(/[\s　]+/).filter(Boolean);
+  if (!words.length) return;
+  const inDay = new Set((state.work || []).map(x => x.url));
+  [...inDay].forEach(u => { const pr = (poolData[u] || {}).press; if (pr) inDay.add(pr); });  // 報道依頼のPDFは、市民向けページが入っていれば「入っています」
+  const hits = Object.entries(poolData).filter(([u, p]) => !p.nav && words.every(w => (p.t || "").includes(w)))
+    .sort((a, b) => (a[1].st === "cand" ? 0 : 1) - (b[1].st === "cand" ? 0 : 1) || (b[1].last || "").localeCompare(a[1].last || "")).slice(0, 15);
+  if (!hits.length) return void box.append(el("p", { textContent: "見つかりませんでした" }));
+  for (const [u, p] of hits) {
+    const f = el("div", { className: "row" }, el("span", { className: "small", textContent: (p.st === "posted" && p.posted ? jdate(p.posted) + "に投稿済み" : ST_LABEL[p.st] || p.st) + (p.st === "reserved" && p.rdate ? "（" + jdate(p.rdate) + "から）" : "") + (p.why && p.st !== "cand" ? "・" + p.why : "") }));
+    const su = safeUrl(u); if (su) f.append(el("a", { href: su, target: "_blank", rel: "noopener", textContent: "元のページを見る" }));
+    if (inDay.has(u)) f.append(el("span", { className: "small", textContent: "この日の分に入っています" }));
+    else {
+      if (p.st === "excluded") { const b = el("button", { className: "act", textContent: "除外を戻す" }); b.onclick = () => poolAct(u, "restore"); f.append(b); }
+      const b = el("button", { className: "act", textContent: "予備に足す" });
+      b.onclick = () => { const date = state.date; saveDraft(); dispatch("add.yml", { date, url: u }, "「" + p.t.slice(0, 20) + "」を予備に足しています（1〜3分）", () => keepDraft(date, false)); };
+      f.append(b);
+    }
+    box.append(el("div", { className: "findrow" }, el("span", { textContent: p.t }), f));
+  }
+}
+async function loadPoolState(){ try { poolData = await json("data/pool.json") || {}; } catch(e) { poolData = {}; } }
+async function poolAct(url, action){
+  if (await dispatch("pool.yml", { url, action }, "候補を更新しています（30秒〜1分）", null, false)) { await loadPoolState(); if (state.work) renderItems(); if (state.findOpen) renderFind(); }
+}
+oldDrafts();
 
 // 設定（ハッシュタグ）
 const TAGSECS = [["x", "X", "Xのおすすめは2つまで", 2],
@@ -641,9 +789,9 @@ function isOff(s, d){ return !!(s.off_from && s.off_to && s.off_from <= d && d <
 function renderSchedule(){
   const s = draft.schedule = schedOf(draft), box = $("dayBtns"); box.textContent = "";
   [1,2,3,4,5,6,0].forEach(n => {
-    const b = el("button", { textContent: "日月火水木金土"[n], className: s.days.includes(n) ? "on" : "" });
-    b.onclick = () => { s.days = s.days.includes(n) ? s.days.filter(x => x !== n) : s.days.concat(n).sort(); renderSchedule(); };
-    box.append(b);
+    const c = el("input", { type: "checkbox", checked: s.days.includes(n) });
+    c.onchange = () => { s.days = c.checked ? s.days.concat(n).sort() : s.days.filter(x => x !== n); showNext(); };
+    box.append(el("label", {}, c, "日月火水木金土"[n]));
   });
   $("offFrom").value = s.off_from; $("offTo").value = s.off_to;
   showNext();
@@ -680,7 +828,7 @@ async function saveSettings(){
   if (sc.off_from > sc.off_to) return toast("お休み期間の終わりが、始まりより前になっています");
   const body = { tags: { x: draft.tags.x.slice(), threads: draft.tags.threads.slice(), ig: draft.tags.ig.slice() }, tags_newline: draft.tags_newline !== false, schedule: { ...sc } };
   // 画面はその場で差し替える。保存は裏で進める（待たせない）
-  SET = body; closeSettings(); renderTexts(); toast("差し替えました"); if (state.view === "today" && !state.res) setStatus("s-none", noneToday());
+  SET = body; closeSettings(); renderTexts(); toast("差し替えました"); if (state.view === "today" && !state.res) showHead();
   try {
     const since = new Date(Date.now() - 5000).toISOString();
     const r = await gh("/actions/workflows/settings.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { settings: JSON.stringify(body) } }) });
@@ -693,122 +841,6 @@ async function saveSettings(){
   } catch(e){ toast("保存できませんでした：" + e.message); }
 }
 $("setSave").onclick = () => saveSettings();
-
-$("copyBtn").onclick = async () => {
-  const btn = $("copyBtn"), to = $("copyTo").value, from = state.date;
-  if (!to) return toast("写す先の日付を選んでください");
-  if (to === from) return toast("同じ日付には写せません");
-  let force = false;
-  try {
-    const exists = await raw("out/" + to + "/result.json");
-    if (exists) {
-      if (!confirmTwice(btn, to.slice(5).replace("-", "/") + "にはもう分があります。もう一度押すと上書きします")) return;
-      force = true;
-    } else if (!confirmTwice(btn, "もう一度押すと" + to.slice(5).replace("-", "/") + "の分として写します")) return;
-  } catch(e){ return toast("確認できませんでした：" + e.message); }
-  await dispatch("copy.yml", { from, date: to, force: String(force) }, from.slice(5).replace("-", "/") + "の分を" + to.slice(5).replace("-", "/") + "の分として写しています（1〜2分）…");
-  setView(to === jstToday() ? "today" : "past", to);
-};
-$("postedBtn").onclick = async () => {
-  const btn = $("postedBtn");
-  if (!confirmTwice(btn, "もう一度\u200b押す")) return toast("もう一度押すと、この5件を投稿済みにします");
-  try {
-    const r = await gh("/issues?state=open&labels=" + encodeURIComponent("トピックメモ") + "&per_page=30");
-    const mark = "topic-memo-date: " + state.date;
-    const is = (await r.json()).find(i => (i.body || "").includes(mark) && !i.title.includes("失敗") && !i.labels.some(l => l.name === "試運転"));
-    if (!is) return toast("この日の確認用Issueが見つかりません（もう閉じていませんか）");
-    const since = new Date(Date.now() - 5000).toISOString();
-    const p = await gh("/issues/" + is.number, { method: "PATCH", body: JSON.stringify({ state: "closed", state_reason: "completed" }) });
-    if (!p.ok) throw new Error(p.status);
-    busy("投稿済みにしています…");
-    await waitRun("posted.yml", since);
-  } catch(e){ busy(""); toast("できませんでした：" + e.message); }
-};
-
-async function loadRuns(){
-  try {
-    const r = await gh("/actions/runs?per_page=6");
-    const box = $("runs"); box.textContent = "";
-    for (const run of (await r.json()).workflow_runs) {
-      const when = new Date(run.created_at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-      const st = run.status !== "completed" ? "実行中" : run.conclusion === "success" ? "成功" : run.conclusion === "skipped" ? "対象外" : "失敗";
-      box.append(el("div", { textContent: when + "　" + run.name + "　" + st }));
-    }
-  } catch(e){}
-}
-async function loadDays(){
-  try {
-    const r = await gh("/contents/out?ref=main&t=" + Date.now());
-    if (!r.ok) return;
-    const today = jstToday();
-    const all = (await r.json()).filter(x => x.type === "dir" && /^\d{4}-\d{2}-\d{2}$/.test(x.name) && x.name !== today).map(x => x.name);
-    // 先の日（写して作ってある分）を先に、そのあと過去の日を新しい順に
-    const days = all.filter(d => d > today).sort().concat(all.filter(d => d < today).sort().reverse().slice(0, 30));
-    const box = $("days"); box.textContent = "";
-    if (!days.length) box.append(el("p", { className: "small", textContent: "ほかの日の分はまだありません" }));
-    days.forEach(d => { const b = el("button", { className: "chip" + (d === state.date && state.view === "past" ? " on" : ""), textContent: d.slice(5).replace("-", "/") + (d > today ? "（予定）" : "") }); b.onclick = () => setView("past", d); box.append(b); });
-  } catch(e){}
-}
-
-// 明日を求める（土日も作るので、次の日そのもの）
-function nextWeekday(){ const d = new Date(Date.now() + 9*3600e3); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0,10); }
-$("tomorrowBtn").onclick = async () => {
-  const d = nextWeekday();
-  if (!confirmTwice($("tomorrowBtn"), "もう一度押すと" + d.slice(5).replace("-", "/") + "の分を本番として作ります")) return;
-  await dispatch("daily.yml", { date: d, test: "false", force: "false" }, d.slice(5).replace("-", "/") + "の分を本番として作っています（5〜10分）…");
-  setView("past", d);
-};
-$("previewBtn").onclick = async () => {
-  if (!confirmTwice($("previewBtn"), "もう一度押すと下見を作り直します")) return;
-  await dispatch("daily.yml", { date: state.date, test: "true", force: "true" }, "明日の分の下見を作っています（5〜10分）…");
-};
-
-// 台帳（次に入れる・除外の状態）
-let poolData = {};
-const ST_LABEL = { cand: "候補", excluded: "除外中", ended: "終了", reserved: "予約", ng: "対象外", posted: "投稿済み" };
-function renderFind(){
-  const box = $("findList"); box.innerHTML = "";
-  const words = ($("findQ").value || "").trim().split(/[\s　]+/).filter(Boolean);
-  if (!words.length) return;
-  const inDay = new Set(((state.res && state.res.items) || []).concat((state.res && state.res.spares) || []).map(x => x.url));
-  [...inDay].forEach(u => { const pr = (poolData[u] || {}).press; if (pr) inDay.add(pr); });  // 報道依頼のPDFは、市民向けページが入っていれば「入っています」
-  const hits = Object.entries(poolData).filter(([u, p]) => !p.nav && words.every(w => (p.t || "").includes(w)))
-    .sort((a, b) => (a[1].st === "cand" ? 0 : 1) - (b[1].st === "cand" ? 0 : 1) || (b[1].last || "").localeCompare(a[1].last || "")).slice(0, 15);
-  if (!hits.length) { box.append(el("p", { className: "small", textContent: "見つかりませんでした" })); return; }
-  for (const [u, p] of hits) {
-    const row = el("div", { className: "findrow" });
-    row.append(el("div", { className: "findt", textContent: p.t }));
-    const f = el("div", { className: "row" });
-    f.append(el("span", { className: "small", textContent: (ST_LABEL[p.st] || p.st) + (p.st === "reserved" && p.rdate ? "（" + p.rdate.slice(5).replace("-", "/") + "から）" : "") + (p.why && p.st !== "cand" ? "・" + p.why : "") }));
-    const su = safeUrl(u); if (su) f.append(el("a", { href: su, target: "_blank", rel: "noopener", textContent: "元のページ ↗" }));
-    if (inDay.has(u)) f.append(el("span", { className: "small", textContent: "この日の分に入っています" }));
-    else {
-      if (p.st === "excluded") { const b = el("button", { textContent: "除外を戻す" }); b.onclick = () => poolAct(u, "restore", b); f.append(b); }
-      const b = el("button", { textContent: "予備に足す" });
-      b.onclick = () => { if (!confirmTwice(b, "もう一度押すと書いて足します")) return; dispatch("add.yml", { date: state.date, url: u }, "「" + p.t.slice(0, 20) + "」を書いて予備に足しています（1〜3分）…"); };
-      f.append(b);
-    }
-    row.append(f); box.append(row);
-  }
-}
-async function loadPoolState(){ try { poolData = await json("data/pool.json") || {}; } catch(e) { poolData = {}; } }
-async function poolAct(url, action, btn){
-  if (action === "exclude" && !confirmTwice(btn, "もう一度押すと除外")) return;
-  const since = new Date(Date.now() - 5000).toISOString();
-  try {
-    const r = await gh("/actions/workflows/pool.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { url, action } }) });
-    if (r.status !== 204) throw new Error(r.status);
-    btn.disabled = true; btn.textContent = "反映中…";
-    busy("候補を更新しています（30秒〜1分）…");
-    for (let i = 0; i < 40; i++) {
-      await new Promise(s => setTimeout(s, 6000));
-      const rr = await gh("/actions/workflows/pool.yml/runs?per_page=3");
-      const run = (await rr.json()).workflow_runs.find(x => x.created_at >= since);
-      if (run && run.status === "completed") { busy(""); toast(run.conclusion === "success" ? "更新しました" : "失敗しました"); await loadPoolState(); renderFind(); return renderItems(); }
-    }
-    busy(""); toast("時間がかかっています。あとで読み直してください");
-  } catch(e){ busy(""); toast("できませんでした：" + e.message); }
-}
 
 function start(){
   $("setup").classList.add("hide"); $("app").classList.remove("hide");
