@@ -56,6 +56,11 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px s
 .acts{display:flex;gap:6px;margin-top:10px}
 .acts button{flex:1;word-break:keep-all;line-height:1.35}
 .acts button.on{border-color:var(--blue);color:var(--blue)}
+.offrow{display:flex;gap:6px;align-items:center;flex:1 1 280px;min-width:0}
+.offrow input{flex:1;min-width:0;padding:8px 6px}
+.days{display:flex;gap:6px}
+.days button{flex:1;padding:8px 0}
+.days button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 details summary{cursor:pointer;color:var(--sub);font-size:14px}
 .item{position:relative}
@@ -147,6 +152,7 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
   <ul>
     <li>「失敗しました」のメールが来たら：0時20分に自動でやり直します。それでもだめなら、Claudeにメールの文面を見せてください。</li>
     <li>載せたい話題が20件に入っていないとき：「候補から探す」で言葉を入れて探し、「予備に足す」を押します。除外した話題を戻すのもここからです。</li>
+    <li>作る曜日を変えたい・しばらく休みたいとき：上の「⚙ 設定」の「作る日」から。お休みの日でも「最初から作り直す」でその日の分を作れます。</li>
     <li>ハッシュタグを変えたいとき：上の「⚙ 設定」から。保存するとすぐ反映されます。</li>
     <li>このページが開けない・読み込めないとき：右上の ↻ を押します。だめならClaudeに画面を見せてください。</li>
   </ul>
@@ -155,7 +161,15 @@ details summary{cursor:pointer;color:var(--sub);font-size:14px}
 </section>
 
 <section id="settings" class="card hide">
-  <h2>設定：ハッシュタグ</h2>
+  <h2>設定：作る日</h2>
+  <p class="small">夜中の0時に自動で作る曜日です。押すと切りかわります。</p>
+  <div id="dayBtns" class="days"></div>
+  <p class="small" style="margin-bottom:4px">お休み期間（この間は自動で作りません）</p>
+  <div class="row"><div class="offrow"><input type="date" id="offFrom">〜<input type="date" id="offTo"></div><button id="offClear">消す</button></div>
+  <p id="nextDay" class="small"></p>
+  <p class="small">お休みの日でも、「今日」の「↻ 最初から作り直す」でその日の分を作れます。</p>
+
+  <h2 style="border-top:1px solid var(--line);padding-top:14px;margin-top:14px">設定：ハッシュタグ</h2>
   <p class="small">保存すると、すぐ投稿文に反映されます。タグは押せばその場で直せます。</p>
   <div id="tagBoxes"></div>
   <label class="small" style="display:flex;align-items:center;gap:6px;margin:10px 0"><input type="checkbox" id="tagNl" style="width:auto;margin:0">ハッシュタグを1行に1つずつ並べる</label>
@@ -322,7 +336,8 @@ async function load(){
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json")]);
     state.res = res;
     state.posted = !state.test && (posted||[]).some(p => p.date === state.date);
-    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? "今日の分はまだできていません（夜中の0時に作ります）" : "この日の分はありません");
+    if (!res) await loadCfg();
+    if (!res) setStatus("s-none", state.view === "preview" ? "明日の下見はまだ作っていません。上の「下見を作り直す」で作れます" : state.view === "today" ? noneToday() : "この日の分はありません");
     else if (!res.ok) setStatus("s-fail", "失敗：" + (res.error || "理由不明"));
     else if (state.posted) setStatus("s-posted", "投稿済み（" + res.items.length + "件）");
     else setStatus("s-ok", (state.view === "preview" ? "明日の下見です（" : "できています（") + res.items.length + "件・予備" + (res.spares||[]).length + "件）" + (state.view === "today" ? "。投稿前です" : state.view === "past" ? (state.date > jstToday() ? "。この日に投稿する予定の分です" : "。投稿済みにはなっていません") : ""));
@@ -344,6 +359,7 @@ async function load(){
   showActs(canPost, canPost, state.view === "today");
   loadRuns();
 }
+function noneToday(){ return isOff(schedOf(setOrDefault()), jstToday()) ? "今日はお休みの設定です。作りたいときは「最初から作り直す」を押してください" : "今日の分はまだできていません（夜中の0時に作ります）"; }
 function setStatus(cls, text){ const s=$("status"); s.className="status "+cls; s.textContent=text; }
 
 async function showImage(){
@@ -533,6 +549,7 @@ function buildTexts(items, hito, hitoX){
 // Threadsの数え方：500字まで。絵文字はUTF-8のバイト数で数える
 function threadsLen(s){ let n = 0; for (const ch of s) n += /\p{Extended_Pictographic}|\uFE0F/u.test(ch) ? new TextEncoder().encode(ch).length : 1; return n; }
 function renderTexts(){
+  if (!state.res || !state.res.ok) return;  // 今日の分がない日に設定を保存したとき
   const { hitokoto = [] } = state.res;
   const nShort = state.res.hitokoto_short != null ? state.res.hitokoto_short : 3;
   if (!CFG || !state.work) return;
@@ -616,7 +633,34 @@ function renderSettings(){
     warn(); box.append(sec);
   }
   $("tagNl").checked = draft.tags_newline !== false;
+  renderSchedule();
 }
+// 作る日（曜日は 0=日。判定は本体の scripts/is_off.py と同じ）
+function schedOf(st){ const s = (st && st.schedule) || {}; return { days: Array.isArray(s.days) ? s.days.slice() : [0,1,2,3,4,5,6], off_from: s.off_from || "", off_to: s.off_to || "" }; }
+function isOff(s, d){ return !!(s.off_from && s.off_to && s.off_from <= d && d <= s.off_to) || !s.days.includes(new Date(d + "T00:00:00Z").getUTCDay()); }
+function renderSchedule(){
+  const s = draft.schedule = schedOf(draft), box = $("dayBtns"); box.textContent = "";
+  [1,2,3,4,5,6,0].forEach(n => {
+    const b = el("button", { textContent: "日月火水木金土"[n], className: s.days.includes(n) ? "on" : "" });
+    b.onclick = () => { s.days = s.days.includes(n) ? s.days.filter(x => x !== n) : s.days.concat(n).sort(); renderSchedule(); };
+    box.append(b);
+  });
+  $("offFrom").value = s.off_from; $("offTo").value = s.off_to;
+  showNext();
+}
+function showNext(){
+  const s = draft.schedule;
+  let t = "自動では作りません（曜日が選ばれていません）";
+  if (s.days.length) for (let i = 1; i <= 400; i++) {
+    const d = new Date(Date.now() + 9*3600e3 + i*864e5).toISOString().slice(0,10);
+    if (!isOff(s, d)) { t = "次に自動で作る日：" + jdate(d) + "（" + "日月火水木金土"[new Date(d + "T00:00:00Z").getUTCDay()] + "）"; break; }
+    if (i === 400) t = "この先1年、自動では作りません";
+  }
+  $("nextDay").textContent = t;
+}
+$("offFrom").onchange = () => { draft.schedule.off_from = $("offFrom").value; showNext(); };
+$("offTo").onchange = () => { draft.schedule.off_to = $("offTo").value; showNext(); };
+$("offClear").onclick = () => { draft.schedule.off_from = draft.schedule.off_to = ""; renderSchedule(); };
 $("tagNl").onchange = () => { draft.tags_newline = $("tagNl").checked; };
 function closeSettings(){ $("settings").classList.add("hide"); $("app").classList.remove("hide"); }
 $("findQ").oninput = renderFind;
@@ -631,9 +675,12 @@ $("helpBtn").onclick = () => {
 $("helpBack").onclick = () => { $("help").classList.add("hide"); (helpFrom || ["app"]).forEach(id => $(id) && $(id).classList.remove("hide")); };
 $("setBack").onclick = closeSettings;
 async function saveSettings(){
-  const body = { tags: { x: draft.tags.x.slice(), threads: draft.tags.threads.slice(), ig: draft.tags.ig.slice() }, tags_newline: draft.tags_newline !== false };
+  const sc = draft.schedule;
+  if (!sc.off_from !== !sc.off_to) return toast("お休み期間は、始まりと終わりの両方を入れてください");
+  if (sc.off_from > sc.off_to) return toast("お休み期間の終わりが、始まりより前になっています");
+  const body = { tags: { x: draft.tags.x.slice(), threads: draft.tags.threads.slice(), ig: draft.tags.ig.slice() }, tags_newline: draft.tags_newline !== false, schedule: { ...sc } };
   // 画面はその場で差し替える。保存は裏で進める（待たせない）
-  SET = body; closeSettings(); renderTexts(); toast("差し替えました");
+  SET = body; closeSettings(); renderTexts(); toast("差し替えました"); if (state.view === "today" && !state.res) setStatus("s-none", noneToday());
   try {
     const since = new Date(Date.now() - 5000).toISOString();
     const r = await gh("/actions/workflows/settings.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { settings: JSON.stringify(body) } }) });
