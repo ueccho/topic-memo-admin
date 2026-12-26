@@ -48,7 +48,8 @@ main{max-width:1240px;margin:0 auto;padding:16px 16px 150px}
 .it.held{z-index:2;background:var(--tint);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
 .top{display:flex;gap:8px;align-items:flex-start}
 .grip{background:none;width:36px;padding:0;cursor:grab;touch-action:none;flex:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.main{flex:1;min-width:0;background:none;text-align:left;padding:4px 0;font-weight:400}
+.col{flex:1;min-width:0}.src{display:inline-block;padding:6px 0;font-size:14px}
+.main{display:block;width:100%;min-width:0;background:none;text-align:left;padding:4px 0;font-weight:400}
 .main b,.main .bd{display:block}.main .bd{font-size:14px;color:var(--sub)}
 .pnl{display:flex;flex-direction:column;gap:10px;padding:4px 0 16px}
 .fld label{display:flex;justify-content:space-between;gap:8px;font-weight:600}.fld label span+span{font-weight:400;color:var(--sub)}.fld label span+span.bad{color:var(--red)}
@@ -95,7 +96,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
   <p><b>毎日すること</b></p>
   <ol>
     <li>夜中の0時過ぎに「○月○日号ができました」のメールが届きます。</li>
-    <li>このページで5件の話題と画像を見ます。左のつまみ（≡）を動かすと順番が変わり、話題を押すと直せます。予備は「載せる」を押すと5番目に入ります。画像も変えるときは「画像に反映する」を押します。</li>
+    <li>このページで5件の話題と画像を見ます。左のつまみ（≡）を動かすと順番が変わり、話題を押すと直せます。予備は見出しだけです。「載せる」を押すと5番目に入り、「画像に反映する」を押したときに本文を書きます（1件約7円）。画像も変えるときは「画像に反映する」を押します。</li>
     <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります（Threadsは2つに分けて）。</li>
     <li>投稿したら「投稿済みにする」を必ず押します。間違えたら「取り消す」で戻せます。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
   </ol>
@@ -126,7 +127,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
   <p><b>困ったとき</b></p>
   <ul>
     <li>「失敗しました」のメールが来たら：0時20分に自動でやり直します。それでもだめなら、Claudeにメールの文面を見せてください。</li>
-    <li>載せたい話題が20件に入っていないとき：「候補から探す」で言葉を入れて探し、「予備に足す」を押します。除外した話題を戻すのもここからです。</li>
+    <li>載せたい話題が一覧に入っていないとき：「候補から探す」で言葉を入れて探し、「予備に足す」を押します。除外した話題を戻すのもここからです。</li>
     <li>作る曜日を変えたい・しばらく休みたいとき：上の「⚙ 設定」の「作る日」から。お休みの日でも「今日の分を作る」でその日の分を作れます。</li>
     <li>ハッシュタグを変えたいとき：上の「⚙ 設定」から。保存するとすぐ反映されます。</li>
     <li>このページが開けない・読み込めないとき：右上の ↻ を押します。だめならClaudeに画面を見せてください。</li>
@@ -168,7 +169,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <button id="tomorrowBtn" class="act">明日の分を今つくる</button>
     </div>
     <div id="findCard" class="panel hide">
-      <label for="findQ" style="font-weight:600">20件に入っていない話題を探す</label>
+      <label for="findQ" style="font-weight:600">一覧に入っていない話題を探す</label>
       <input id="findQ" placeholder="例：風の子館、除雪、図書館">
       <div id="findList"></div>
       <p class="small">「予備に足す」を押すと、いつもと同じやり方で書いて事実確認し、予備のいちばん上に入れます（1〜3分、約8円）。</p>
@@ -308,7 +309,7 @@ let loadNo = 0;
 async function load(){
   if (!token) return showSetup();
   const my = ++loadNo;
-  Object.assign(state, { ops: [], work: null, res: null, hx: "", hl: "", copied: {}, sns: state.sns || 0, loading: true, err: "" });
+  Object.assign(state, { ops: [], work: null, res: null, hx: "", hl: "", copied: {}, added: null, sns: state.sns || 0, loading: true, err: "" });
   show("mainCards", false); show("textsCard", false); renderBar(); showHead();
   try {
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json"), loadPoolState(), loadCfg()]);
@@ -393,12 +394,13 @@ function edits(){
   return out;
 }
 const topUrls = () => state.work.slice(0, 5).map(i => i.url), origTop = () => state.origOrder.slice(0, 5);
+const toWrite = () => state.work.slice(0, 5).filter(i => !i.body).length;  // 5件のうち、これから本文を書くもの
 const sameSet = () => topUrls().slice().sort().join() === origTop().slice().sort().join();
 function imgDirty(){ if (!state.work || state.posted) return false; const e = edits(); return topUrls().join() !== origTop().join() || topUrls().some(u => e[u] && ("headline" in e[u] || "body" in e[u])); }
 function renderBar(){
   const img = imgDirty(), oth = !img && state.work && !state.posted && Object.values(edits()).some(e => "headline" in e || "body" in e || "x_line" in e);
   show("bar", !!(state.busy || img || oth)); show("clearBtn", !state.busy); show("applyBtn", !state.busy);
-  $("barText").textContent = state.busy || (img ? "画像は、まだ直す前のままです。" : "直した文は、まだこの端末にだけ残っています。");
+  $("barText").textContent = state.busy || (img && toWrite() ? toWrite() + "件の本文を書いて、画像に入れます（2〜4分、約" + toWrite() * 7 + "円）。" : img ? "画像は、まだ直す前のままです。" : "直した文は、まだこの端末にだけ残っています。");
   $("applyBtn").textContent = img ? "画像に反映する" : "保存する";
 }
 function touched(){ saveDraft(); renderBar(); renderTexts(); }
@@ -407,6 +409,8 @@ function renderWarn(){
   const r = state.res, cw = r.copy_warnings || [];
   const list = cw.map(w => ({ ...w, i: state.work.findIndex(x => (state.orig[x.url] || {}).headline === w.headline) })).filter(w => w.i >= 0 && w.i < 5);
   $("copyWarn").textContent = list.length && !state.posted ? "日付を変えたので、気をつけたい話題があります：" + list.map(w => (w.i + 1) + "番目（" + w.why + "）").join("、") : "";
+  const wn = state.posted ? [] : (r.write_notes || []);
+  if (wn.length) $("copyWarn").textContent = (wn.join("。") + "。" + ($("copyWarn").textContent ? "\n" + $("copyWarn").textContent : "")).replace(/。。/g, "。");
   show("copyWarn", !!$("copyWarn").textContent);
   $("photoWarn").textContent = state.posted ? "" : (r.photo_warn || ""); show("photoWarn", !!$("photoWarn").textContent);
 }
@@ -438,20 +442,22 @@ function renderItems(){
     const seen = state.postedAt[it.url]; if (it.follow) main.append(el("span", { className: "seen news", textContent: "続報：" + it.follow.what }));
     else if (seen) main.append(el("span", { className: "seen", textContent: jdate(seen) + "に投稿済み" }));
     if (it.overflow && !sp) main.append(el("span", { className: "seen bad", textContent: "画像からはみ出しています" }));
-    main.append(bd); main.setAttribute("aria-expanded", open);
+    if (it.body) main.append(bd);
+    else if (!sp) main.append(el("span", { className: "seen news", textContent: "本文は「画像に反映する」のときに書きます" }));
+    main.setAttribute("aria-expanded", open);
     main.onclick = () => { state.open = open ? null : it.url; renderItems(); };
-    top.append(main);
-    if (sp && !locked) { const b = el("button", { textContent: "載せる" }); b.onclick = () => { slideTo(it.url, 4); toast("5番目に入れました。前の5番目は予備に移りました"); }; top.append(b); }
+    const src = safeUrl(it.url), col = el("div", { className: "col" }, main); top.append(col);
+    if (src) col.append(el("a", { className: "src", href: src, target: "_blank", rel: "noopener", textContent: "元のページを見る" }));
+    if (sp && !locked) { const b = el("button", { textContent: "載せる" }); b.onclick = () => putIn(it); top.append(b); }
     d.append(top);
     if (open) {
       const p = el("div", { className: "pnl" });
       if (it.follow) p.append(el("p", { className: "small", textContent: jdate(it.follow.of_date) + "に「" + it.follow.of + "」として投稿した話題の続きです。ページの言葉：「" + it.follow.quote + "」。AIの見分けなので、載せる前に元のページで確かめてください。" }));
-      p.append(fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "画像に載る文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1), fieldBox(it, "comment", "自分用のメモ（投稿文には入りません）", 2));
+      p.append(...(it.body ? [fieldBox(it, "headline", "見出し", 1, after), fieldBox(it, "body", "画像に載る文", 3, after), fieldBox(it, "x_line", "X用の短い見出し", 1)] : [el("p", { className: "small", textContent: "まだ見出しだけです。載せると決めて「画像に反映する」を押すと、元のページを読んで本文を書きます。見出しも、そのとき書き直します。" })]), fieldBox(it, "comment", "自分用のメモ（投稿文には入りません）", 2));
       if (it.opinion && !(it.comment || "").includes(it.opinion)) {
         const b = el("button", { className: "idea", textContent: "意見案：" + it.opinion }); b.onclick = () => { it.comment = it.comment ? it.comment + " " + it.opinion : it.opinion; touched(); renderItems(); }; p.append(b);
       }
-      const f = el("div", { className: "row" }), u = safeUrl(it.url), pp = poolData[it.url] || {};
-      if (u) f.append(el("a", { href: u, target: "_blank", rel: "noopener", textContent: "元のページを見る" }));
+      const f = el("div", { className: "row" }), pp = poolData[it.url] || {};
       if (sp && !state.test && state.date >= jstToday()) {
         const act = (label, action, cls) => { const b = el("button", { textContent: label, className: "act " + (cls || "") }); b.onclick = () => poolAct(it.url, action); f.append(b); };
         if (pp.st === "excluded") act("除外を戻す", "restore");
@@ -490,6 +496,16 @@ function settle(m, from, to, focus){
     renderItems(); if (focus) { const g = $("items").querySelectorAll(".grip")[to]; if (g) g.focus(); }
   }, calm() ? 0 : 210);
 }
+// 載せる：5番目に入れる。外れるのは、元からあった中でいちばん下のもの（さっき自分で載せたものは残す）
+function putIn(it){
+  if (drag) return;
+  const w = state.work, a = state.added = state.added || new Set();
+  let k = 4; while (k >= 0 && w[k] && a.has(w[k].url)) k--;
+  if (k >= 0 && k < 4) { w.splice(4, 0, w.splice(k, 1)[0]); renderItems(); }
+  const out = w[4]; a.add(it.url);
+  slideTo(it.url, 4);
+  toast((out ? "「" + out.headline + "」と入れ替えました" : "載せました") + (it.body ? "" : "。本文は「画像に反映する」のときに書きます"));
+}
 function closeOpen(){ if (state.open) { state.open = null; renderItems(); } }
 function slideTo(url, to, focus){
   if (drag || to < 0 || to >= state.work.length) return;
@@ -513,32 +529,34 @@ function grab(e, url){
   addEventListener("pointermove", mv); addEventListener("pointerup", end); addEventListener("pointercancel", end); loop();
 }
 
-$("clearBtn").onclick = () => { state.open = null; resetWork(); saveDraft(); renderAll(); };
+$("clearBtn").onclick = () => { state.open = null; state.added = null; resetWork(); saveDraft(); renderAll(); };
 const cur = () => { const e = edits(); return { order: JSON.stringify(state.work.map(i => i.url)), edits: Object.keys(e).length ? JSON.stringify(e) : "" }; };
+const snapOf = () => { const d = readDraft(); return d ? JSON.stringify([d.order, d.edits]) : ""; };
 async function redraw(photo, msg){
-  const date = state.date, test = state.test;
-  await dispatch("swap.yml", { date, test: String(test), photo: photo || "", ...cur() }, msg, () => keepDraft(date, test));
+  const date = state.date, test = state.test, snap = snapOf();
+  await dispatch("swap.yml", { date, test: String(test), photo: photo || "", ...cur() }, msg, () => keepDraft(date, test, "", snap));
 }
 // 反映が終わったあとも、待っている間に直した分は残す（反映済みの分は元と同じになるので消える）
-function keepDraft(date, test, to){
+function keepDraft(date, test, to, snap){
   let d; try { d = JSON.parse(store.get(dkey(date, test)) || "null"); } catch(e) {}
-  if (d) store.set(dkey(to || date, test), JSON.stringify({ ...d, force: true, copied: to ? {} : d.copied }));
+  const same = d && snap && JSON.stringify([d.order, d.edits]) === snap;
+  if (d) store.set(dkey(to || date, test), JSON.stringify({ ...d, ...(same ? { order: null, edits: {} } : { force: true }), copied: to ? {} : d.copied }));
   if (to) dropDraft(date, test);
 }
-$("applyBtn").onclick = () => { saveDraft(); redraw("", "画像に反映しています（1〜2分）"); };
+$("applyBtn").onclick = () => { saveDraft(); redraw("", toWrite() ? "本文を書いて、画像に反映しています（2〜4分）" : "画像に反映しています（1〜2分）"); };
 $("rerunBtn").onclick = async () => {
   const has = state.res && state.res.ok, date = state.date;
-  if (!await ask(has ? { title: jdate(date) + "号を最初から作り直しますか？", text: "話題を選び直すので、今の順番・直した文・ひとことは消えます。\n5〜10分、AI代が100円前後かかります。", ok: "作り直す" } : { title: jdate(date) + "号を作りますか？", text: "5〜10分、AI代が100円前後かかります。", ok: "作る" })) return;
+  if (!await ask(has ? { title: jdate(date) + "号を最初から作り直しますか？", text: "話題を選び直すので、今の順番・直した文・ひとことは消えます。\n5〜10分、AI代が15〜60円くらいかかります。", ok: "作り直す" } : { title: jdate(date) + "号を作りますか？", text: "5〜10分、AI代が15〜60円くらいかかります。", ok: "作る" })) return;
   await dispatch("daily.yml", { date, test: "false", force: "true" }, "作っています（5〜10分）", () => dropDraft(date, false));
 };
 $("previewBtn").onclick = async () => {
   const date = state.date;
-  if (!await ask({ title: "明日の下見を作りますか？", text: "見本なので、本番の記録は変わりません。\n5〜10分、AI代が100円前後かかります。", ok: "作る" })) return;
+  if (!await ask({ title: "明日の下見を作りますか？", text: "見本なので、本番の記録は変わりません。\n5〜10分、AI代が15〜60円くらいかかります。", ok: "作る" })) return;
   await dispatch("daily.yml", { date, test: "true", force: "true" }, "明日の下見を作っています（5〜10分）", () => dropDraft(date, true));
 };
 $("tomorrowBtn").onclick = async () => {
   const d = nextDate();
-  if (!await ask({ title: jdate(d) + "号を今つくりますか？", text: "明日の分を本番として作ります。もうできているときは何もしません。\n夜中の0時の自動の生成は、できている分があれば何もしません。\n5〜10分、AI代が100円前後かかります。", ok: "今つくる" })) return;
+  if (!await ask({ title: jdate(d) + "号を今つくりますか？", text: "明日の分を本番として作ります。もうできているときは何もしません。\n夜中の0時の自動の生成は、できている分があれば何もしません。\n5〜10分、AI代が15〜60円くらいかかります。", ok: "今つくる" })) return;
   if (await dispatch("daily.yml", { date: d, test: "false", force: "false" }, jdate(d) + "号を作っています（5〜10分）")) setView("past", d);
 };
 $("dateBtn").onclick = async () => {
@@ -554,11 +572,11 @@ $("dateBtn").onclick = async () => {
     $("dYes").disabled = false;
   };
   inp.onchange = check;
-  const p = ask({ title: jdate(from) + "号の日付を変えます", text: "今の順番・直した文・ひとこと・メモは、そのまま新しい日付に移ります。\n1〜2分かかります。" + (sameSet() ? "お金はかかりません。" : "載せる5件が変わっているので、ひとこと案の作り直しに数円かかります。"), ok: "この日付に変える", body: el("label", { style: "font-weight:600" }, "新しい日付", inp), canOk: false });
+  const p = ask({ title: jdate(from) + "号の日付を変えます", text: "今の順番・直した文・ひとこと・メモは、そのまま新しい日付に移ります。\n" + (toWrite() ? "" : "1〜2分かかります。") + (toWrite() ? "見出しだけの話題が" + toWrite() + "件あるので、本文を書くのに約" + (toWrite() * 7 + 2) + "円、2〜4分かかります。" : sameSet() ? "お金はかかりません。" : "載せる5件が変わっているので、ひとこと案の作り直しに数円かかります。"), ok: "この日付に変える", body: el("label", { style: "font-weight:600" }, "新しい日付", inp), canOk: false });
   check();
   if (!await p) return;
-  const to = inp.value; saveDraft();
-  if (await dispatch("copy.yml", { from, date: to, force: String(exists), photo: "", ...cur() }, jdate(to) + "号に変えています（1〜2分）", () => keepDraft(from, false, to), false)) setView(to === jstToday() ? "today" : "past", to);
+  const to = inp.value; saveDraft(); const snap = snapOf();
+  if (await dispatch("copy.yml", { from, date: to, force: String(exists), photo: "", ...cur() }, jdate(to) + "号に変えています（1〜2分）", () => keepDraft(from, false, to, snap), false)) setView(to === jstToday() ? "today" : "past", to);
 };
 const SEASON = m => m === 12 || m <= 3 ? "winter" : m <= 5 ? "spring" : m <= 8 ? "summer" : "autumn", picCache = {};
 $("photoBtn").onclick = async () => {
@@ -577,7 +595,7 @@ $("photoBtn").onclick = async () => {
       box.append(b);
       (picCache[f] = picCache[f] || raw(dir + "/" + f).then(x => x.blob()).then(x => URL.createObjectURL(x))).then(u => ph.replaceWith(el("img", { src: u, alt: "" })), () => { delete picCache[f]; });
     });
-    if (!await ask({ title: "写真を変えます", text: "1〜2分で画像ができます。" + (imgDirty() ? "直したところも一緒に反映します。" : ""), ok: "この写真にする", body: box, wide: true, canOk: false })) return;
+    if (!await ask({ title: "写真を変えます", text: "1〜2分で画像ができます。" + (imgDirty() ? "直したところも一緒に反映します。" : "") + (toWrite() ? "見出しだけの話題" + toWrite() + "件の本文も書くので、2〜4分・約" + toWrite() * 7 + "円かかります。" : ""), ok: "この写真にする", body: box, wide: true, canOk: false })) return;
     saveDraft(); await redraw(pick, "写真を変えています（1〜2分）");
   } catch(e) { toast("写真を読めませんでした：" + e.message); }
 };
