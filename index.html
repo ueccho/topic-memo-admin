@@ -102,7 +102,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
     <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります（Threadsは2つに分けて）。</li>
     <li>投稿したら「投稿済みにする」を必ず押します。間違えたら「取り消す」で戻せます。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
   </ol>
-  <p>画像の下の「ムービーを作る」で、縦型のムービーも作れます。件数を1〜5件から選び、最後の画面に出すひとことを入れます（投稿用のひとことがあれば、最初から入っています）。できたら「ムービーを見る」から保存します。スマホでは「ビデオを保存」を選ぶと写真に入ります。残るのは新しい3本だけです。音は入っていないので、曲は投稿するときに付けます。</p>
+  <p>画像の下の「ムービーを作る」で、縦型のムービーも作れます。件数を1〜5件から選び、最後の画面に出すコメントを入れます（「意見案から選ぶ」で話題ごとの案も使えます。空なら出しません）。できたら「ムービーを見る」から保存します。スマホでは「ビデオを保存」を選ぶと写真に入ります。残るのは新しい3本だけです。音は入っていないので、曲は投稿するときに付けます。</p>
   <p>夜のうちに明日の分をやりたいときは、「明日の下見」の「明日の分を今つくる」を押します。投稿しそびれた日の分は、その日を開いて、画像の下の「日付を変える」で使えます。順番・直した文・ひとことも一緒に移ります。</p>
 
   <p><b>写真</b></p>
@@ -605,7 +605,7 @@ $("photoBtn").onclick = async () => {
 };
 
 // ムービー：GitHubの movie.yml が、専用の枝 movies に最新の3本だけ置く。号づくりとは別に動くので、待つ間もほかの作業ができる
-const MOVIES = "movies", movieSec = n => Math.round(7.45 + 8.6 * n + 6), movieMin = n => Math.ceil(movieSec(n) * 11 / 60);
+const MOVIES = "movies", movieSec = n => Math.round(7.45 + 8.6 * n + 8.5), movieMin = n => Math.ceil(movieSec(n) * 11 / 60);
 let movieJob = null, movieBlob = null;
 function renderMovie(){
   const m = state.movie, job = movieJob && movieJob.date === state.date, b = $("movieBtn");
@@ -644,7 +644,13 @@ async function makeMovie(){
   const say = () => { $("dText").textContent = "上から" + n + "件で、約" + movieSec(n) + "秒のムービーになります。できるまで約" + movieMin(n) + "分。AIの料金はかかりません。"; };
   for (let i = 1; i <= max; i++) { const b = el("button", { type: "button", textContent: i + "件" }); b.setAttribute("aria-pressed", i === n); b.onclick = () => { n = i; [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b)); say(); }; box.append(b); }
   const say1 = el("textarea", { id: "movieSay", rows: 2, style: "font-weight:400", maxLength: 80, value: (state.hl.trim() || state.hx.trim() || (state.movie && state.movie.comment) || ""), placeholder: "空なら出しません" });
-  const body = el("div", { className: "panel" }, box, el("label", { style: "font-weight:600" }, "最後の画面のひとこと", say1));
+  const body = el("div", { className: "panel" }, box, el("label", { style: "font-weight:600" }, "最後の画面のコメント（40字くらいまで）", say1));
+  const ideas = state.work.slice(0, 5).map(i => i.opinion).filter(Boolean);
+  if (ideas.length) {  // 閉じておき、選んだら閉じる（スマホで下のボタンが画面の外に出ないように）
+    const dt = el("details", {}, el("summary", { textContent: "意見案から選ぶ（" + ideas.length + "つ）" }));
+    dt.append(el("div", { className: "panel", style: "gap:6px;margin-top:8px" }, ...ideas.map(t => el("button", { type: "button", className: "idea", textContent: t, onclick: () => { say1.value = t; dt.open = false; } }))));
+    body.append(dt);
+  }
   const p = ask({ title: "ムービーを作ります", ok: "この内容で作る", body, warn: imgDirty() ? "画像に反映していない直しは、ムービーに入りません。" : "" }); say();
   if (!await p) return;
   try {
