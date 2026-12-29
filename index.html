@@ -70,6 +70,8 @@ dialog .panel{gap:16px}#dTitle{font-size:20px}#dText{white-space:pre-line}
 .pics img,.pics i{width:100%;aspect-ratio:20/13;object-fit:cover;border-radius:6px;display:block;background:var(--soft)}
 .days{display:flex;flex-wrap:wrap;gap:8px}.days label{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px;border:1.5px solid var(--edge);border-radius:4px;font-weight:600;cursor:pointer}
 .days input,#tagNl{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--blue)}
+.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.nums button{background:none;border:1.5px solid var(--edge);padding:8px 0}.nums button[aria-pressed=true]{outline:3px solid var(--blue);background:var(--tint)}
+#dlg video{width:100%;max-height:56vh;border-radius:8px;display:block;background:#0018c0}
 .offrow{display:flex;gap:6px;align-items:center;flex:1 1 280px;min-width:0}.offrow input{flex:1;min-width:0;width:auto;padding:8px 6px}
 .tagrow,.tagadd{display:flex;gap:6px;margin:6px 0}.tagrow input,.tagadd input{flex:1;min-width:0;width:auto}.tagrow button{width:44px;padding:0;flex:none}
 .tagsec{border-top:1px solid var(--line);padding:12px 0 6px}.tagsec h3{margin:0;font-size:16px}.tagwarn,.danger{color:var(--red)}
@@ -100,6 +102,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
     <li>画像を保存して、X・Threads・Instagram・Facebookに文をコピーして投稿します。XとThreadsは、リンクを返信欄に貼ります（Threadsは2つに分けて）。</li>
     <li>投稿したら「投稿済みにする」を必ず押します。間違えたら「取り消す」で戻せます。押さないと、同じ話題がまた選ばれたり、同じ写真がまた使われたりします。</li>
   </ol>
+  <p>画像の下の「ムービーを作る」で、縦型のムービーも作れます。件数を1〜5件から選びます。できたら「ムービーを見る」から保存します。スマホでは「ビデオを保存」を選ぶと写真に入ります。残るのは新しい3本だけです。音は入っていないので、曲は投稿するときに付けます。</p>
   <p>夜のうちに明日の分をやりたいときは、「明日の下見」の「明日の分を今つくる」を押します。投稿しそびれた日の分は、その日を開いて、画像の下の「日付を変える」で使えます。順番・直した文・ひとことも一緒に移ります。</p>
 
   <p><b>写真</b></p>
@@ -181,6 +184,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
       <h2>画像</h2>
       <img id="memo" alt="投稿する画像">
       <div class="row"><a id="imgLink" download="topic-memo.png" class="hide"></a><button id="imgSave" class="go">画像を保存</button><button id="dateBtn" class="act">日付を変える</button><button id="photoBtn" class="act">写真を変える</button></div>
+      <div id="movieRow" class="row line hide"><button id="movieBtn">ムービーを作る</button><span id="movieNote" class="small" style="flex:1 1 160px"></span></div>
       <p id="photoWarn" class="small hide"></p>
     </section>
     <section class="card b">
@@ -239,7 +243,7 @@ async function gh(path, opts={}){
   if (!r.ok && r.status !== 404) { const t = await r.text(); throw new Error(r.status + " " + t.slice(0,200)); }
   return r;
 }
-async function raw(path){ const r = await gh("/contents/" + path + "?ref=main&t=" + Date.now(), { accept: "application/vnd.github.raw+json" }); return r.status===404 ? null : r; }
+async function raw(path, ref = "main"){ const r = await gh("/contents/" + path + "?ref=" + ref + "&t=" + Date.now(), { accept: "application/vnd.github.raw+json" }); return r.status===404 ? null : r; }
 async function json(path){ const r = await raw(path); return r ? r.json() : null; }
 
 function showSetup(msg){ $("setup").classList.remove("hide"); $("app").classList.add("hide"); $("setupMsg").textContent = msg || ""; }
@@ -254,8 +258,8 @@ $("reloadBtn").onclick = () => load();
 const show = (id, on) => $(id).classList.toggle("hide", !on);
 
 // 確認の画面。「はい」なら true。body に入力欄などを足せる
-function ask({ title, text = "", ok, body, wide, warn = "", canOk = true }){
-  $("dTitle").textContent = title; $("dText").textContent = text; $("dWarn").textContent = warn; $("dYes").textContent = ok; $("dYes").disabled = !canOk;
+function ask({ title, text = "", ok, body, wide, warn = "", canOk = true, no = "やめる" }){
+  $("dTitle").textContent = title; $("dText").textContent = text; $("dWarn").textContent = warn; $("dNo").textContent = no; $("dYes").textContent = ok; $("dYes").disabled = !canOk;
   $("dBody").replaceChildren(...(body ? [body] : [])); $("dlg").classList.toggle("wide", !!wide);
   show("dBody", !!body); show("dWarn", !!warn);
   return new Promise(res => {
@@ -309,7 +313,7 @@ let loadNo = 0;
 async function load(){
   if (!token) return showSetup();
   const my = ++loadNo;
-  Object.assign(state, { ops: [], work: null, res: null, hx: "", hl: "", copied: {}, added: null, sns: state.sns || 0, loading: true, err: "" });
+  Object.assign(state, { ops: [], work: null, res: null, hx: "", hl: "", copied: {}, added: null, sns: state.sns || 0, loading: true, err: "", movie: null });
   show("mainCards", false); show("textsCard", false); renderBar(); showHead();
   try {
     const [res, posted] = await Promise.all([json(outDir() + "/result.json"), json("data/posted.json"), loadPoolState(), loadCfg()]);
@@ -328,7 +332,7 @@ async function load(){
   showHead(); renderBar();
   const u = state.res && state.res.usage;
   $("usageLine").textContent = u && u.calls ? "この号のAI利用の目安：約" + u.yen + "円（呼び出し" + u.calls + "回。2027年からの単価で計算、検索の料金は含みません）" : "";
-  loadRuns();
+  loadRuns(); loadMovie();
 }
 const isReady = () => !!(state.res && state.res.ok && !state.loading);
 function showHead(){
@@ -351,7 +355,7 @@ function showHead(){
   show("acts", ["postedBtn","findBtn","rerunBtn","previewBtn","tomorrowBtn"].some(i => !$(i).classList.contains("hide")));
   const open = canPost && !!state.findOpen; show("findCard", open); $("findBtn").textContent = open ? "候補を閉じる" : "候補から探す";
   if (open) renderFind();
-  show("dateBtn", canPost); show("photoBtn", ready && !state.posted); show("itemsNote", !state.posted);
+  show("dateBtn", canPost); show("photoBtn", ready && !state.posted); renderMovie(); show("itemsNote", !state.posted);
 }
 $("findBtn").onclick = () => { state.findOpen = !state.findOpen; showHead(); if (state.findOpen) $("findQ").focus(); };
 
@@ -599,6 +603,77 @@ $("photoBtn").onclick = async () => {
     saveDraft(); await redraw(pick, "写真を変えています（1〜2分）");
   } catch(e) { toast("写真を読めませんでした：" + e.message); }
 };
+
+// ムービー：GitHubの movie.yml が、専用の枝 movies に最新の3本だけ置く。号づくりとは別に動くので、待つ間もほかの作業ができる
+const MOVIES = "movies", movieSec = n => Math.round(2.8 + 8 * n + 3.4), movieMin = n => Math.ceil(movieSec(n) * 6.8 / 60 + .5);
+let movieJob = null, movieBlob = null;
+function renderMovie(){
+  const m = state.movie, job = movieJob && movieJob.date === state.date, b = $("movieBtn");
+  show("movieRow", isReady() && !state.test); b.disabled = !!movieJob;
+  b.textContent = m && !job ? "ムービーを見る" : "ムービーを作る";
+  $("movieNote").textContent = movieJob ? (job ? "" : jdate(movieJob.date) + "号のムービーを") + "作っています（約" + movieJob.min + "分）… " + Math.round((Date.now() - movieJob.t0) / 1000) + "秒"
+    : !m ? "" : m.rev !== (state.res.rev || 1) ? "画像を直す前のムービーです" : m.count + "件・" + m.sec + "秒";
+}
+async function loadMovie(){
+  const date = state.date, my = loadNo; if (state.test || !isReady()) return;
+  try {
+    const r = await raw("movies.json", MOVIES), rows = r ? await r.json() : []; if (my !== loadNo) return;
+    state.movie = rows.find(m => m.date === date) || null; renderMovie();
+    if (movieJob) return;
+    const runs = (await (await gh("/actions/workflows/movie.yml/runs?per_page=5")).json()).workflow_runs || [];  // 途中で読み直しても、続きから待つ
+    const run = runs.find(x => x.status !== "completed" && /^ムービー /.test(x.display_title));
+    if (run && !movieJob) waitMovie(run.display_title.slice(5), run.created_at);
+  } catch(e) {}
+}
+async function waitMovie(date, since, min = 6){
+  movieJob = { date, min, t0: Date.parse(since) }; renderMovie();
+  const tick = setInterval(renderMovie, 1000); let ok = null;
+  while (ok === null && Date.now() - movieJob.t0 < 30*60e3) {
+    await new Promise(s => setTimeout(s, 8000));
+    try {
+      const run = ((await (await gh("/actions/workflows/movie.yml/runs?per_page=5")).json()).workflow_runs || []).find(x => x.created_at >= since && x.display_title === "ムービー " + date);
+      if (run && run.status === "completed") ok = run.conclusion === "success";
+    } catch(e) {}
+  }
+  clearInterval(tick); movieJob = null; renderMovie(); loadRuns();
+  toast(ok ? jdate(date) + "号のムービーができました" : ok === null ? "時間がかかっています。あとで「読み直す」を押してください" : "ムービーを作れませんでした。いちばん下の「実行の状況」を見てください");
+  if (ok) loadMovie();
+}
+async function makeMovie(){
+  const date = state.date, max = Math.min(5, state.res.items.length), box = el("div", { className: "nums" }); let n = state.movie ? Math.min(state.movie.count, max) : max;
+  const say = () => { $("dText").textContent = "上から" + n + "件で、約" + movieSec(n) + "秒のムービーになります。できるまで約" + movieMin(n) + "分。AIの料金はかかりません。"; };
+  for (let i = 1; i <= max; i++) { const b = el("button", { type: "button", textContent: i + "件" }); b.setAttribute("aria-pressed", i === n); b.onclick = () => { n = i; [...box.children].forEach(x => x.setAttribute("aria-pressed", x === b)); say(); }; box.append(b); }
+  const p = ask({ title: "ムービーを作ります", ok: "この件数で作る", body: box, warn: imgDirty() ? "画像に反映していない直しは、ムービーに入りません。" : "" }); say();
+  if (!await p) return;
+  try {
+    const since = new Date(Date.now() - 5000).toISOString();
+    const r = await gh("/actions/workflows/movie.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { date, count: String(n) } }) });
+    if (r.status !== 204) throw new Error(r.status);
+    waitMovie(date, since, movieMin(n));
+  } catch(e) { toast("できませんでした：" + e.message); }
+}
+async function seeMovie(){
+  const m = state.movie, box = el("div", { className: "panel" }), key = m.date + m.made; let again = false, file = null;
+  const wait = el("p", { className: "small", textContent: "読み込んでいます（" + Math.round(m.bytes / 1e6) + "MB）…" }), re = el("button", { type: "button", textContent: "作り直す", onclick: () => { again = true; $("dlg").close(); } });
+  box.append(wait, el("div", { className: "row" }, re));
+  const p = ask({ title: jdate(m.date) + "号のムービー", text: m.count + "件・" + m.sec + "秒", ok: "保存する", no: "閉じる", body: box, canOk: false, warn: m.rev !== (state.res.rev || 1) ? "画像を直す前のムービーです。直した内容にするには「作り直す」を押してください。" : "" });
+  re.disabled = !!movieJob;
+  (async () => {
+    try {
+      if (!movieBlob || movieBlob.key !== key) { const r = await raw(m.date + ".mp4", MOVIES); if (!r) throw new Error("見つかりません"); if (movieBlob) URL.revokeObjectURL(movieBlob.url); const b = new Blob([await r.arrayBuffer()], { type: "video/mp4" }); movieBlob = { key, b, url: URL.createObjectURL(b) }; }
+      if (!wait.isConnected) return;
+      file = new File([movieBlob.b], "トピメモ" + m.date + ".mp4", { type: "video/mp4" });
+      const v = el("video", { src: movieBlob.url, controls: true, playsInline: true, muted: true }); wait.replaceWith(v); $("dYes").disabled = false;
+    } catch(e) { wait.textContent = "読み込めませんでした：" + e.message; }
+  })();
+  const ok = await p; box.querySelector("video")?.pause();
+  if (again) return makeMovie();
+  if (!ok || !file) return;
+  // スマホは共有の画面から「ビデオを保存」でカメラロールへ。パソコンはそのままダウンロード
+  if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch(e) { if (e.name === "AbortError") return; } }
+  const a = el("a", { href: movieBlob.url, download: file.name }); document.body.append(a); a.click(); a.remove();
+}
+$("movieBtn").onclick = () => state.movie ? seeMovie() : makeMovie();
 
 // GitHubの処理を始めて、終わるまで待つ。うまくいったら true
 async function dispatch(wf, inputs, msg, done, reload = true){
