@@ -605,7 +605,7 @@ $("photoBtn").onclick = async () => {
 };
 
 // ムービー：GitHubの movie.yml が、専用の枝 movies に最新の3本だけ置く。号づくりとは別に動くので、待つ間もほかの作業ができる
-const MOVIES = "movies", movieSec = n => Math.round(7.45 + 8.6 * n + 8.5), movieMin = n => Math.ceil(movieSec(n) * 11 / 60);
+const MOVIES = "movies", movieSec = n => Math.round(8.45 + 8.6 * n + 8.5), movieMin = n => Math.ceil(movieSec(n) * 11 / 60);
 let movieJob = null, movieBlob = null;
 function renderMovie(){
   const m = state.movie, job = movieJob && movieJob.date === state.date, b = $("movieBtn");
